@@ -34,7 +34,7 @@ def test_curated_bundles_are_small_and_valid():
         assert p.stat().st_size < 5_000_000, s["id"]
         b = json.loads(gzip.decompress(p.read_bytes()))
         assert b["schema"] in ("hyperscale-landscapes/site-bundle@2", "hyperscale-landscapes/site-bundle@3",
-                               "hyperscale-landscapes/site-bundle@4")
+                               "hyperscale-landscapes/site-bundle@4", "hyperscale-landscapes/site-bundle@5")
         if "context" in b:   # @4: the context grid is complete and snapped to the model edges
             from hyperscale_landscapes import context as C
             e = b["context"]["elevation"]
@@ -43,11 +43,19 @@ def test_curated_bundles_are_small_and_valid():
             assert abs(e["x0_m"] + e["pad_cells_x"] * e["dx_m"]) < 0.01, s["id"]
             assert b["context"]["label"] == "CONTEXT" and b["context"]["osm"]["elements"] is not None
             assert "Copernicus" in e["attribution"]
-        if b["schema"][-2:] in ("@3", "@4"):   # props and subsurface present and well formed
+        if b["schema"][-2:] in ("@3", "@4", "@5"):   # props and subsurface present and well formed
             t = b["props"]["trees"]
             assert t["record"] == "<HHHBBB" and len(t["data"]) * 3 // 4 >= 9 * t["count"], s["id"]
             assert b["subsurface"]["nonCommercial"] is True
             assert "British Geological Survey" in b["subsurface"]["attribution"]
+        if "water" in b:   # @5: SEPA grid decodes to the full model area; sources credited
+            from hyperscale_landscapes.providers.surface_water import rle_decode
+            sw, sc = b["water"]["surface_water"], b["water"]["supply_catchments"]
+            g = sw["grid"]
+            assert rle_decode(g["data"], g["w"], g["h"]).shape == (g["h"], g["w"]), s["id"]
+            assert "SEPA" in sw["attribution"] and "Crown copyright" in sw["attribution"]
+            assert sc["in_any"] == bool(sc["catchments"]) and (sc["in_any"] or sc["note"])
+            assert "to verify" in sc["source"]["licence_status"]
         assert b["osm"]["elements"]
         L = b["elevation"].get("lidar")
         assert L or b["elevation"].get("tiles"), s["id"]

@@ -21,10 +21,17 @@ Schema @4 (25 Nov 2026) adds an optional ``context`` section: coarse terrain
 and the main infrastructure in a band round the model area, for the
 screen-only context apron (context.py). @2 and @3 bundles stay readable.
 
+Schema @5 (1 Dec 2026) adds an optional ``water`` section, screen and
+artefact only (the print never reads it): ``supply_catchments`` (Scottish
+Water, providers/water_supply.py) and ``surface_water`` (SEPA flood map v3.0
+extents as a run-length-coded grid, providers/surface_water.py). Older
+bundles stay readable.
+
     python -m hyperscale_landscapes.bake auchtertool-cato
     python -m hyperscale_landscapes.bake --reuse auchtertool-cato     # keep the bundle's OSM and elevation
     python -m hyperscale_landscapes.bake --context auchtertool-cato   # add or refresh only the context section
     python -m hyperscale_landscapes.bake --context-power auchtertool-cato   # only context.power (cached OSM)
+    python -m hyperscale_landscapes.bake --water auchtertool-cato     # add or refresh only the water section
 """
 from __future__ import annotations
 
@@ -48,7 +55,7 @@ TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}
 ZOOM = 14
 MAX_BUNDLE_BYTES = 5_000_000
 LIDAR_RES_M = 4.0
-SCHEMA = "hyperscale-landscapes/site-bundle@4"
+SCHEMA = "hyperscale-landscapes/site-bundle@5"
 M_PER_DEG_LAT = 111_320.0          # as web/js/geo.js
 # One tree: x, y (uint16, from the bbox SW corner, in TREE_XY_UNIT), h (uint16 dm),
 # archetype (uint8), source (uint8), crown radius (uint8 dm, capped at 25.5 m).
@@ -87,7 +94,7 @@ def bake(site_id: str, reuse: bool = False) -> dict:
         if bundle.get("bbox") != bb:
             raise SystemExit(f"{site_id}: the bundle's area differs from the site's; rebake without --reuse")
         bundle["schema"] = SCHEMA
-        for k in ("props", "subsurface", "context"):
+        for k in ("props", "subsurface", "context", "water"):
             bundle.pop(k, None)
         lidar = bundle["elevation"].get("lidar")
     else:
@@ -117,6 +124,7 @@ def bake(site_id: str, reuse: bool = False) -> dict:
     bundle["subsurface"] = subsurface_section(site, bb)
     from .context import context_section
     bundle["context"] = context_section(site, bundle)
+    bundle["water"] = water_section(site)
     data = _write(out, bundle)
     _index(sites, site_id, out, bundle)
     return {"file": str(out), "bytes": len(data), "added_bytes": len(data) - base_bytes,
@@ -152,6 +160,36 @@ def bake_context(site_id: str) -> dict:
             "offset_m": e["offset_m"], "offset_spread_m": e["offset_spread_m"], "offset_against": e["offset_against"],
             "grid": f'{e["w"]}x{e["h"]} @ {e["dx_m"]:.2f}x{e["dy_m"]:.2f} m', "elements": len(c["osm"]["elements"]),
             "dropped_inside": c["osm"]["dropped_inside"], "kinds": kinds}
+
+
+def water_section(site: dict) -> dict:
+    """The @5 water section: supply catchments and SEPA surface-water extents."""
+    from .providers import surface_water, water_supply
+    return {"supply_catchments": water_supply.fetch(site), "surface_water": surface_water.fetch(site)}
+
+
+def bake_water(site_id: str) -> dict:
+    """Add or refresh only the @5 water section. Every other section of the
+    bundle is kept exactly as it is (so the print model cannot change)."""
+    sites = data_dir() / "sites"
+    site = json.loads((sites / f"{site_id}.geojson").read_text())
+    out = sites / f"{site_id}.bundle.json.gz"
+    before = out.read_bytes()
+    bundle = json.loads(gzip.decompress(before))
+    if bundle.get("bbox") != site["properties"]["model_bbox"]:
+        raise SystemExit(f"{site_id}: the bundle's area differs from the site's; rebake in full")
+    bundle.pop("water", None)
+    base = len(gzip.compress(json.dumps(bundle, separators=(",", ":")).encode(), 9))
+    bundle["schema"] = SCHEMA
+    bundle["water"] = w = water_section(site)
+    data = _write(out, bundle)
+    sc, sw = w["supply_catchments"], w["surface_water"]
+    return {"site": site_id, "bytes_before": len(before), "bytes_after": len(data), "added_bytes": len(data) - base,
+            "catchments": [c["plant"] for c in sc["catchments"]], "catchment_share": sc["share_of_bbox"],
+            "surface_water_share": sw["share_of_bbox"],
+            "methods": {k: v["method"] for k, v in sw["layers"].items()},
+            "sewer_catchments": sc["extras"].get("sewer_catchments", {}).get("count"),
+            "septic_tanks": sc["extras"].get("septic_tanks", {}).get("count")}
 
 
 def bake_context_power(site_id: str) -> dict:
@@ -318,7 +356,9 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     reuse, context_only, power_only = "--reuse" in args, "--context" in args, "--context-power" in args
     for sid in [a for a in args if not a.startswith("--")] or ["auchtertool-cato"]:
-        if power_only:
+        if "--water" in args:
+            print(json.dumps(bake_water(sid)), flush=True)
+        elif power_only:
             print(json.dumps(bake_context_power(sid)), flush=True)
         else:
             print(json.dumps(bake_context(sid)) if context_only else bake(sid, reuse=reuse), flush=True)

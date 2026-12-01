@@ -145,7 +145,6 @@ until each licence has been confirmed.
 - DESNZ Renewable Energy Planning Database (REPD): believed OGL v3.0, to confirm
 - Scottish Vacant and Derelict Land Survey (via the Spatial Hub)
 - Coal Authority / Mining Remediation Authority mining data
-- SEPA flood maps
 - Historic Environment Scotland / Canmore records
 - Local development plan allocations (Spatial Hub)
 - OS Terrain 50 (OGL v3.0, believed; not yet needed)
@@ -163,3 +162,14 @@ Outputs that use BGS Geology 50k carry `nonCommercial: true` and an NC notice in
 | BGS Mine Plans (OGC API `mine_plans`) | abandonment plan metadata: catalogue number, year, seam names, scan availability | metadata and scans: Mining Remediation Authority terms, **to verify**; link: https://www.miningremediation.co.uk | per MRA terms | to verify |
 | Mining Remediation Authority, *Development High Risk Area* (ArcGIS FeatureServer `DevelopmentHighRiskArea`, org `Qn4lKcPDVHNivEyr`) | **not used yet**: found 25 Nov 2026, queryable, 40,186 polygons, last edited 27 Apr 2026 | OGL according to a third-party metadata record (Natural Resources Wales): **to verify** at source | — | not used |
 | Mining Remediation Authority, *Mine Entries 2026* and *Mine Entry Zone of Influence 2026* (ArcGIS tile services) | **not used**: PNG tiles only, no attributes or query | — | — | not used |
+
+## Water: supply catchments and surface-water runoff (added 1 Dec 2026; water brief, Stage 1)
+
+Screen and artefact layers only; the print (3MF/STL) never reads them.
+
+| Source | Used for | Licence | Attribution | Status |
+|---|---|---|---|---|
+| SEPA *Surface Water and Small Watercourses Flood Map* v3.0 (ArcGIS REST `Open/Flood_Maps/MapServer`, layers 3, 4, 5 and 11: high, medium, low and medium + climate change extents) | MODELLED surface-water extents, sampled to a 4 m grid over the model area | OGL v3.0, and OS terms (the maps are built on OS data) | © SEPA <year>; this SEPA product is licensed under the Open Government Licence 3.0. Contains OS data © Crown copyright and database right <year> | checked against the service's own copyright text, 1 Dec 2026 |
+| SEPA flood map depth, velocity and velocity direction | **not used**: not in the REST service; only in the national geodatabases, which this project does not download | — | — | not used |
+| Scottish Water *Water Supply Catchments* (ArcGIS FeatureServer `SW_Water_Supply_Catchments_Public_(view)`, org `SClJFeTjrkPbtMzT`) | catchment boundaries and plant codes (`PlantNumber`); the layer has no works names | data.gov.uk summary: "Licence: not set"; ISO metadata: OGL. **To verify** with Scottish Water | Water supply catchments: Scottish Water | **to verify** |
+| Scottish Water *Sewer Catchments* and *Septic Tanks* (same org, public views) | **cached only**, for a later stage; not drawn or bundled | as above, **to verify** | — | not used |

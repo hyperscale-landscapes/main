@@ -1,0 +1,173 @@
+{
+ "recorded": "2026-12-01 from https://map.sepa.org.uk/server/rest/services/Open/Flood_Maps/MapServer/layers?f=json (trimmed)",
+ "layers": [
+  {
+   "id": 0,
+   "name": "River Flooding High Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for river flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period and 200 year return period plus climate change using the UKCP09 high emissions scenario for the 2080s.The climate change scenario has been defined by United Kingdom Climate Projection 2009 (UKCP09) predictions for 2080s high emissions 67th percentileThe river hazard maps show (where available): - Flood extent, flood depth, Flood velocities (where appropriate). ",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": "Each year this area has a 10% chance of flooding."
+    }
+   }
+  },
+  {
+   "id": 1,
+   "name": "River Flooding Medium Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for river flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period and 200 year return period plus climate change using the UKCP09 high emissions scenario for the 2080s.The climate change scenario has been defined by United Kingdom Climate Projection 2009 (UKCP09) predictions for 2080s high emissions 67th percentile. The river hazard maps show (where available): Flood extent, flood depth, flood velocities (where appropriate).",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": "Each year this area has a 0.5% chance of flooding."
+    }
+   }
+  },
+  {
+   "id": 2,
+   "name": "River Flooding Low Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for river flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period and 200 year return period plus climate change using the UKCP09 high emissions scenario for the 2080s.The climate change scenario has been defined by United Kingdom Climate Projection 2009 (UKCP09) predictions for 2080s high emissions 67th percentile. The river hazard maps show (where available): Flood extent, flood depth, flood velocities (where appropriate). ",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": "Each year this area has a 0.1% chance of flooding."
+    }
+   }
+  },
+  {
+   "id": 3,
+   "name": "Surface Water and Small Watercourses Flooding High Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for surface water &amp; small watercourse flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period, and the 200 year return period plus climate change using rainfall uplifts for 2070 from the FUTURE-DRAINAGE project.  The FUTURE-DRAINAGE project is based on analysis of the UK Climate Projections 2018 (UKCP18) high resolution (UKCP Local) projections for Representative Concentration Pathway 8.5 (RCP8.5).  The climate scenario has been defined by the 50th percentile for 2070. The surface water and small watercourses hazard maps show (where available): Flood extent, flood depth and flood velocities (where appropriate). ",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": "Each year this area has a 10% chance of flooding."
+    }
+   }
+  },
+  {
+   "id": 4,
+   "name": "Surface Water and Small Watercourses Flooding Medium Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for surface water &amp; small watercourse flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period, and the 200 year return period plus climate change using rainfall uplifts for 2070 from the FUTURE-DRAINAGE project.  The FUTURE-DRAINAGE project is based on analysis of the UK Climate Projections 2018 (UKCP18) high resolution (UKCP Local) projections for Representative Concentration Pathway 8.5 (RCP8.5).  The climate scenario has been defined by the 50th percentile for 2070. The surface water and small watercourses hazard maps show (where available): Flood extent, flood depth and flood velocities (where appropriate). ",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": "Each year this area has a 0.5% chance of flooding."
+    }
+   }
+  },
+  {
+   "id": 5,
+   "name": "Surface Water and Small Watercourses Flooding Low Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for surface water &amp; small watercourse flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period, and the 200 year return period plus climate change using rainfall uplifts for 2070 from the FUTURE-DRAINAGE project.  The FUTURE-DRAINAGE project is based on analysis of the UK Climate Projections 2018 (UKCP18) high resolution (UKCP Local) projections for Representative Concentration Pathway 8.5 (RCP8.5).  The climate scenario has been defined by the 50th percentile for 2070. The surface water and small watercourses hazard maps show (where available): Flood extent, flood depth and flood velocities (where appropriate). ",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": "Each year this area has a 0.1% chance of flooding."
+    }
+   }
+  },
+  {
+   "id": 6,
+   "name": "Coastal Flooding High Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for coastal flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period and 200 year return period plus climate change.For most of Scotland, the climate change scenario used the UK Climate Projections 2009 (UKCP09) high emissions 95th percentile relative sea level rise projections for the year 2080. For the Outer Hebrides, UK Climate Projections 2018 (UKCP18) Representative Concentration Pathway 8.5 (RCP8.5) 95th percentile relative sea level rise projections for the year 2100 were used.The coastal flood hazard maps show (where available): Flood extent, flood depth.",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": "Each year this area has a 10% chance of flooding."
+    }
+   }
+  },
+  {
+   "id": 7,
+   "name": "Coastal Flooding Medium Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for coastal flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period and 200 year return period plus climate change.For most of Scotland, the climate change scenario used the UK Climate Projections 2009 (UKCP09) high emissions 95th percentile relative sea level rise projections for the year 2080. For the Outer Hebrides, UK Climate Projections 2018 (UKCP18) Representative Concentration Pathway 8.5 (RCP8.5) 95th percentile relative sea level rise projections for the year 2100 were used.The coastal flood hazard maps show (where available): Flood extent, flood depth.",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": "Each year this area has a 0.5% chance of flooding."
+    }
+   }
+  },
+  {
+   "id": 8,
+   "name": "Coastal Flooding Low Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for coastal flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period and 200 year return period plus climate change.For most of Scotland, the climate change scenario used the UK Climate Projections 2009 (UKCP09) high emissions 95th percentile relative sea level rise projections for the year 2080. For the Outer Hebrides, UK Climate Projections 2018 (UKCP18) Representative Concentration Pathway 8.5 (RCP8.5) 95th percentile relative sea level rise projections for the year 2100 were used.The coastal flood hazard maps show (where available): Flood extent, flood depth.",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": "Each year this area has a 0.1% chance of flooding."
+    }
+   }
+  },
+  {
+   "id": 9,
+   "name": "Future Flood Maps River Medium Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for river flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period and 200 year return period plus climate change using the UKCP09 high emissions scenario for the 2080s.The climate change scenario has been defined by United Kingdom Climate Projection 2009 (UKCP09) predictions for 2080s high emissions 67th percentile. The river hazard maps show (where available): Flood extent, flood depth, flood velocities (where appropriate).",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": null
+    }
+   }
+  },
+  {
+   "id": 11,
+   "name": "Future Surface Water and Small Watercourses Medium Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for surface water &amp; small watercourse flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period, and the 200 year return period plus climate change using rainfall uplifts for 2070 from the FUTURE-DRAINAGE project.  The FUTURE-DRAINAGE project is based on analysis of the UK Climate Projections 2018 (UKCP18) high resolution (UKCP Local) projections for Representative Concentration Pathway 8.5 (RCP8.5).  The climate scenario has been defined by the 50th percentile for 2070. The surface water and small watercourses hazard maps show (where available): Flood extent, flood depth and flood velocities (where appropriate). ",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": null
+    }
+   }
+  },
+  {
+   "id": 10,
+   "name": "Future Flood Maps Coastal Medium Likelihood",
+   "type": "Feature Layer",
+   "geometryType": "esriGeometryPolygon",
+   "description": "The following probabilities are available for coastal flooding: High - 10 year return period, Medium - 200 year return period, Low - 1000 year return period and 200 year return period plus climate change.For most of Scotland, the climate change scenario used the UK Climate Projections 2009 (UKCP09) high emissions 95th percentile relative sea level rise projections for the year 2080. For the Outer Hebrides, UK Climate Projections 2018 (UKCP18) Representative Concentration Pathway 8.5 (RCP8.5) 95th percentile relative sea level rise projections for the year 2100 were used.The coastal flood hazard maps show (where available): Flood extent, flood depth.",
+   "minScale": 85000,
+   "maxScale": 0,
+   "drawingInfo": {
+    "renderer": {
+     "label": null
+    }
+   }
+  }
+ ]
+}

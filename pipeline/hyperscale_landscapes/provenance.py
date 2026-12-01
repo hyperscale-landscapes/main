@@ -90,6 +90,23 @@ SOURCES: dict[str, dict] = {
         "url": "https://docs.overturemaps.org/attribution/",
         "status": "to verify",
     },
+    "sepa-flood-maps": {
+        "name": "SEPA Surface Water and Small Watercourses Flood Map v3.0 (Open/Flood_Maps REST service)",
+        "licence": "OGL-UK-3.0, with OS terms",
+        "short": "Flood map: © SEPA (OGL v3); contains OS data © Crown copyright",
+        # The bundle's own attribution carries the year; this is the yearless form.
+        "attribution": ("© SEPA; this SEPA product is licensed under the Open Government Licence 3.0. "
+                        "Contains OS data © Crown copyright and database right"),
+        "url": "https://map.sepa.org.uk/server/rest/services/Open/Flood_Maps/MapServer",
+        "status": "checked (service copyright text, 1 Dec 2026)",
+    },
+    "scottish-water-supply-catchments": {
+        "name": "Scottish Water, Water Supply Catchments (public view)",
+        "licence": "to verify: data.gov.uk says 'not set'; ISO metadata says OGL",
+        "attribution": "Water supply catchments: Scottish Water",
+        "url": "https://services3.arcgis.com/SClJFeTjrkPbtMzT/arcgis/rest/services/SW_Water_Supply_Catchments_Public_(view)/FeatureServer",
+        "status": "to verify",
+    },
     "none": {
         "name": "No features in this area",
         "licence": None, "attribution": "", "url": None, "status": "n/a",
