@@ -102,6 +102,8 @@ MODEL_BBOX_OVERRIDE = {
                     "3.2 × 1.6 km (east–west × north–south), moved 0.7 km north of the APRS-pin default so the "
                     "whole application red line and every drawn building fit (JC, 26 Nov 2026); the pin stays inside. "
                     "A modelling extent, not a site boundary."),
+    "auchtertool-cato": ({"min_lat": 56.09965, "max_lat": 56.1163, "min_lon": -3.29114, "max_lon": -3.23959},
+                         "3.2 km east–west × 1.85 km north–south: the pin-centred 3.2 × 1.6 km default, extended 0.28 km south so the whole application red line (26/01243/PPP) fits with about 150 m to spare (JC, 1 Dec 2026). A modelling extent, not a site boundary."),
 }
 
 

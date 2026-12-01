@@ -43,12 +43,12 @@
     "licence": "CC-BY-4.0",
     "notes": "Farmland by Auchtertool. APRS reports a newly built battery energy storage system next to the site, that the council is screening for EIA, and that the submitted plans show buildings over Hallyards Castle.",
     "model_bbox": {
-      "min_lat": 56.10192,
+      "min_lat": 56.09965,
       "max_lat": 56.1163,
       "min_lon": -3.29114,
       "max_lon": -3.23959
     },
-    "model_bbox_note": "3.2 × 1.6 km (east–west × north–south) centred on the APRS pin; a modelling extent, not a site boundary.",
+    "model_bbox_note": "3.2 km east–west × 1.85 km north–south: the pin-centred 3.2 × 1.6 km default, extended 0.28 km south so the whole application red line (26/01243/PPP) fits with about 150 m to spare (JC, 1 Dec 2026). A modelling extent, not a site boundary.",
     "model_bbox_wide": {
       "min_lat": 56.09158,
       "max_lat": 56.10642,
