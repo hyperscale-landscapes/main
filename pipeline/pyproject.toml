@@ -30,7 +30,7 @@ overture = ["duckdb>=1.0"]
 render = ["playwright>=1.45", "pillow>=10"]
 # tools/georef_drawing.py only: georeference planning drawings (PDF) against council red lines
 tools = ["pymupdf>=1.24", "opencv-python-headless>=4.9", "pyyaml>=6", "pyproj>=3.5"]
-dev = ["pytest>=8", "pyflakes", "check-jsonschema", "jsonschema", "lxml", "pillow>=10"]
+dev = ["pytest>=8", "pyflakes", "check-jsonschema", "jsonschema", "lxml", "pillow>=10", "pyproj>=3.5"]   # pyproj: tools/fetch_council_boundaries.py, imported by test_datacentre
 
 [project.scripts]
 hyperscale = "hyperscale_landscapes.cli:main"
