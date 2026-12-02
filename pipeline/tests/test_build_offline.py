@@ -70,6 +70,18 @@ def test_offline_viewer(offline_cache, tmp_path):
     assert not re.search(r'<script[^>]+src=|<link[^>]+href="http', html)
     imports = json.loads(re.search(r'<script type="importmap">(.*?)</script>', html, re.S).group(1))["imports"]
     assert set(imports) >= {"three", "hl/scene", "hl/studio", "hl/caption"}
+    # every bare module the viewer's code asks for is packed (the Python list
+    # once fell behind the web app's and the viewer stopped at "Loading")
+    from hyperscale_landscapes.export.viewer import modules, web_dir
+    assert set(imports) == set(modules())
+    bare = re.compile(r"""\b(?:from|import)\s*['"]([^'"./][^'"]*)['"]""")
+    asked = set(bare.findall((web_dir() / "js/viewer/main.js").read_text()))
+    for v in imports.values():
+        asked |= set(bare.findall(base64.b64decode(v.split(",", 1)[1]).decode()))
+    assert asked <= set(imports), f"not packed: {sorted(asked - set(imports))}"
+    # no relative import is left: it could not resolve from a data: URL
+    for v in imports.values():
+        assert not re.search(r"""\b(?:from|import)\s*['"]\.{1,2}/""", base64.b64decode(v.split(",", 1)[1]).decode())
     assert all(v.startswith("data:text/javascript;base64,") for v in imports.values())
     D = json.loads(re.search(r'<script id="terrain-data" type="application/json">(.*?)</script>', html, re.S).group(1))
     raw = gzip.decompress(base64.b64decode(D["geom"]))

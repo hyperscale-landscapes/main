@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import gzip
 import json
+import re
 import time
 from pathlib import Path
 
@@ -17,21 +18,46 @@ import numpy as np
 
 from ..paths import data_dir
 
-MODULES = {
-    "three": "vendor/three/three.module.min.js",
-    "three/addons/OrbitControls.js": "vendor/three/addons/OrbitControls.js",
-    "three/addons/RoomEnvironment.js": "vendor/three/addons/RoomEnvironment.js",
-    "hl/scene": "js/scene/scene.js",
-    "hl/palettes": "js/scene/palettes.js",
-    "hl/ink": "js/scene/ink.js",
-    "hl/ink-math": "js/scene/ink-math.js",
-    "hl/overlays": "js/scene/overlays.js",
-    "hl/urlstate": "js/urlstate.js",
-    "hl/studio": "js/scene/studio.js",
-    "hl/caption": "js/scene/caption.js",
-    "hl/turntable": "js/scene/turntable.js",
-    "gifenc": "vendor/gifenc.js",
-}
+# The modules packed into the viewer are read from the web app's exporter
+# (web/js/export/viewer.js, `export const MODULES = {...}`), so the two builds
+# cannot drift apart: a hand-kept copy here fell behind once and the Python
+# viewer stopped loading.
+_MODULES_BLOCK = re.compile(r"export const MODULES = \{(.*?)\n\};", re.S)
+_MODULE_ROW = re.compile(r"""^\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*:\s*['"]([^'"]+)['"]""", re.M)
+_RELATIVE_IMPORT = re.compile(r"""(\bfrom\s*|\bimport\s*)(['"])(\.{1,2}/[^'"]+)\2""")
+
+
+def modules(w: Path | None = None) -> dict[str, str]:
+    """Import-map name -> file under web/, as the web app's exporter lists them."""
+    w = w or web_dir()
+    m = _MODULES_BLOCK.search((w / "js/export/viewer.js").read_text())
+    if not m:
+        raise RuntimeError("offline viewer: MODULES not found in web/js/export/viewer.js")
+    rows = {(a or b or c): path for a, b, c, path in _MODULE_ROW.findall(m.group(1))}
+    if "three" not in rows or "hl/scene" not in rows:
+        raise RuntimeError("offline viewer: could not read MODULES from web/js/export/viewer.js")
+    return rows
+
+
+def rewrite(text: str, rel: str, key_of: dict[str, str]) -> str:
+    """Point each relative import at its import-map name (relative imports
+    cannot resolve from a data: URL). Same rule as rewrite() in the web
+    exporter: an import of a file that is not packed is an error."""
+    folder = rel.split("/")[:-1]
+
+    def sub(m):
+        kw, q, spec = m.groups()
+        parts = list(folder)
+        for seg in spec.split("/"):
+            if seg == "..":
+                parts.pop()
+            elif seg != ".":
+                parts.append(seg)
+        key = key_of.get("/".join(parts))
+        if key is None:
+            raise RuntimeError(f"offline viewer: {rel} imports {spec}, which is not packed")
+        return f"{kw}{q}{key}{q}"
+    return _RELATIVE_IMPORT.sub(sub, text)
 
 # Keep in step with LANDCOVER_COLOURS in web/js/scene/scene.js.
 LANDCOVER_COLOURS = {
@@ -130,16 +156,13 @@ def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
         "drapeKind": "landcover",
     }
     w = web_dir()
-    imports = {}
-    for spec, rel in MODULES.items():
-        text = ((w / rel).read_text().replace("from './caption.js'", "from 'hl/caption'")
-                .replace("from './turntable.js'", "from 'hl/turntable'")
-                .replace("from './scene.js'", "from 'hl/scene'")
-                .replace("from './palettes.js'", "from 'hl/palettes'")
-                .replace("from './ink.js'", "from 'hl/ink'")
-                .replace("from './ink-math.js'", "from 'hl/ink-math'")
-                .replace("from './overlays.js'", "from 'hl/overlays'"))
-        imports[spec] = _data_url(text)
+    # Interface strings (legend notes, layer names) as the web app packs them;
+    # the viewer falls back to the key for any string missing here.
+    strings = w / "data/i18n/en-GB.json"
+    D["text"] = json.loads(strings.read_text()) if strings.exists() else {}
+    mods = modules(w)
+    key_of = {rel: spec for spec, rel in mods.items()}
+    imports = {spec: _data_url(rewrite((w / rel).read_text(), rel, key_of)) for spec, rel in mods.items()}
     html = (w / "viewer.html").read_text()
     faces = "".join(
         '@font-face{font-family:"Inter";font-weight:%d;src:url(data:font/woff2;base64,%s) format("woff2")}'
