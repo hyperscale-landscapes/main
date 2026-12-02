@@ -1,5 +1,6 @@
-// Turntable animations (brief §6.1): one slow orbit of the model, with the
-// caption burned into every frame.
+// Turntable animations (brief §6.1): one slow orbit of the model. Videos have
+// the caption burned into every frame; GIFs are the picture only, no text
+// (JC, 2 Dec 2026): a caption null leaves it out.
 //   GIF: gifenc, one shared palette, kept under 8 MB for WhatsApp and
 //        Facebook by stepping the size down if needed.
 //   Video: MediaRecorder; MP4 where the browser can write it (Safari, recent
@@ -25,7 +26,7 @@ function angles(n, fps, { turn = 1, holdSeconds = 0 }) {
 }
 
 function frames(scene, caption, { w, h, seconds, fps, turn, holdSeconds, dark }, each) {
-  const capH = captionHeight(w, caption);
+  const capH = caption ? captionHeight(w, caption) : 0;
   const rh = Math.max(64, h - capH);
   const n = Math.round(seconds * fps);
   const a = angles(n, fps, { turn, holdSeconds });
@@ -34,7 +35,7 @@ function frames(scene, caption, { w, h, seconds, fps, turn, holdSeconds, dark },
     try {
       for (let i = 0; i < n; i++) {
         scene.orbitTo(-a[i]);                       // clockwise seen from above
-        const frame = withCaption(scene.renderAt(w, rh), caption, { dark });
+        const frame = caption ? withCaption(scene.renderAt(w, rh), caption, { dark }) : scene.renderAt(w, rh);
         await each(frame, i, n);
       }
     } finally { scene.orbitEnd(); scene.resume(); }

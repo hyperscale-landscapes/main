@@ -108,7 +108,7 @@ export function mountStudio(el, scene, host) {
         <button type="button" name="gif">Make GIF</button>
         <button type="button" name="video">Make video</button>
       </div>
-      <p class="hint">Starts from the view on screen: point the camera at the site first. GIFs are kept under 8 MB. ${videoType()?.includes('mp4') ? 'Videos are MP4.' : 'Videos are WebM; WhatsApp needs MP4 (use Safari or a recent Chrome).'}</p>
+      <p class="hint">Starts from the view on screen: point the camera at the site first. GIFs are the picture only, with no caption, and are kept under 8 MB; videos carry the caption. ${videoType()?.includes('mp4') ? 'Videos are MP4.' : 'Videos are WebM; WhatsApp needs MP4 (use Safari or a recent Chrome).'}</p>
       <p class="hint" name="animInfo" aria-live="polite"></p>
     </fieldset>
     <fieldset name="grabSet"><legend>Save an image</legend>
@@ -261,7 +261,7 @@ export function mountStudio(el, scene, host) {
     btns.forEach(b => { b.disabled = true; });
     try {
       if (kind === 'gif') {
-        const r = await makeGIF(scene, caption(), animOpts(12), m => { info.textContent = m; });
+        const r = await makeGIF(scene, null, animOpts(12), m => { info.textContent = m; });     // GIFs: the picture only, no caption
         download(r.blob, `${host.filename()}.gif`);
         info.textContent = `GIF: ${r.w} × ${r.h} px, ${(r.blob.size / 1e6).toFixed(1)} MB.`;
         return r;
