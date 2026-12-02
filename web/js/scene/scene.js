@@ -21,6 +21,7 @@ import { createPits } from './pits.js';
 import { createWaterSupply } from './water-supply.js';
 import { createSurfaceWater } from './surface-water.js';
 import { createPollutionPins } from './pollution-pins.js';
+import { createEmissionsDrape } from './emissions-drape.js';
 import { smoothTerrain, gridMesh, liftWalls, borderEdges } from './screenterrain.js';
 import { paintCarto, paintWater, recolourData, heightMetres, seaCanvas, hazeRange, glyphPoints } from './carto.js';
 import { reliefCanvas } from './contours.js';
@@ -223,6 +224,7 @@ export function createScene(container) {
   let runoff = null, runoffOn = false;             // SEPA surface-water extents (setSurfaceWater; off by default)
   let supply = null, supplyOn = false;             // Scottish Water supply catchments (setWaterSupply; off by default)
   let spri = null, spriOn = false;                 // SPRI pins (setPollutionPins; off by default)
+  let emis = null, emisOn = false;                 // NAEI emissions drape (setEmissions; off by default)
   let propsSection = null;     // the bundle's props, for crowns and glyphs
   // Carto looks (Anthropogenic): built on first use per model, then cached.
   let screenT = null;          // { T, mesh, border, wallOrig, wallLift, stats }
@@ -432,6 +434,7 @@ export function createScene(container) {
       if (cl) { g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.55; g.imageSmoothingQuality = 'high'; g.drawImage(cl.canvas, 0, 0, d.canvas.width, d.canvas.height); g.restore(); }
     }
     if (runoff && runoffOn && !view.print) runoff.paint(g);   // SEPA surface water: over the land, under the water lines
+    if (emis && emisOn && !view.print) emis.paint(g, modelSize);   // NAEI emissions: over the land, under the linework
     if (painted() && look === view.look && waterPainted() && shown.water !== false) {
       const W0 = PALETTES.anthropogenic.carto;
       paintWater(g, { vectors, sea: seaFor(P.water), Wmm: modelSize.Wmm, mmPerM: modelSize.mmPerM, colour: P.water, riverM: W0.riverM, streamM: W0.streamM });
@@ -650,7 +653,7 @@ export function createScene(container) {
     const W = Wmm >= Hmm ? long : Math.round(long * Wmm / Hmm), H = Wmm >= Hmm ? Math.round(long * Hmm / Wmm) : long;
     const show = { brushwork: view.brushwork, relief: view.relief, crowns: view.crowns && propShown.trees !== false };
     for (const k of ['water', 'roads', 'rail', 'residues', 'buildings', 'receptors', 'generation', 'storage', 'substations', 'transmission']) show[k] = shown[k] !== false;
-    const key = JSON.stringify([view.look, W, H, drapeVersion, show, pits && pitsOn ? pits.shown : null, !!(dc && dcOn), boundaryOn, !!(supply && supplyOn), runoff && runoffOn ? runoff.opacity : null]);
+    const key = JSON.stringify([view.look, W, H, drapeVersion, show, pits && pitsOn ? pits.shown : null, !!(dc && dcOn), boundaryOn, !!(supply && supplyOn), runoff && runoffOn ? runoff.opacity : null, emis && emisOn ? [emis.code, emis.mode, emis.opacity] : null]);
     if (carto?.key === key) { if (!carto.tex) uploadCarto(); return carto.stats; }
     if (!carto || carto.canvas.width !== W || carto.canvas.height !== H) {
       carto?.tex?.dispose();
@@ -669,7 +672,7 @@ export function createScene(container) {
     if (propsSection && cartoCache.trees === undefined) cartoCache.trees = decodeTrees(propsSection);
     const stats = paintCarto(carto.canvas, { base: cartoCache.base, baseKind: drapeKind, landBase: P.landBase, relief: cartoCache.relief, sea: cartoCache.sea,
       vectors, Wmm, Hmm, mmPerM, C, ink: P.ink, trees: cartoCache.trees || null, seed, show,
-      underWater: runoff && runoffOn ? ctx => runoff.paint(ctx) : null });
+      underWater: (runoff && runoffOn) || (emis && emisOn) ? ctx => { if (runoff && runoffOn) runoff.paint(ctx); if (emis && emisOn) emis.paint(ctx, modelSize); } : null });
     const g = carto.canvas.getContext('2d');
     if (supply && supplyOn) supply.paint(g, modelSize, { tint: P.water });   // supply catchments
     if (pits && pitsOn) pits.paint(g, modelSize);             // pit symbols (BGS BritPits), on top
@@ -813,7 +816,7 @@ export function createScene(container) {
     pits?.dispose(); pits = null;
     supply?.dispose(); supply = null;
     spri?.dispose(); spri = null; hidePinCard();
-    runoff = null;
+    runoff = null; emis = null;
     apron?.dispose(); apron = null; apronEdge = null;
     vectors = vec; modelSize = { Wmm: grid.Wmm, Hmm: grid.Hmm, mmPerM: grid.mmPerM };
     seed = seedFrom(siteSeed ?? `${grid.Wmm.toFixed(3)}x${grid.Hmm.toFixed(3)}`);
@@ -1059,7 +1062,23 @@ export function createScene(container) {
     repaintDrapes();
     return runoff ? { w: runoff.w, h: runoff.h } : null;
   }
-  function showSurfaceWater(on) { runoffOn = !!on; repaintDrapes(); }
+  function showSurfaceWater(on) { runoffOn = !!on; if (runoffOn) emisOn = false; repaintDrapes(); }
+  // ---- NAEI emissions drape (pollution brief, Stage 3; screen only). One
+  // choropleth drape at a time: it and the surface-water drape exclude each other.
+  function setEmissions(sec, { on = emisOn, shared = null, pollutant, mode, opacity } = {}) {
+    emis = sec && modelSize ? createEmissionsDrape(sec, { mmPerM: modelSize.mmPerM, shared }) : null;
+    if (emis) { if (pollutant) emis.setPollutant(pollutant); if (mode) emis.setMode(mode); if (opacity != null) emis.setOpacity(opacity); }
+    emisOn = !!on && !!emis; if (emisOn) runoffOn = false;
+    repaintDrapes();
+    return emis ? { codes: emis.codes, ...emis.current, opacity: emis.opacity } : null;
+  }
+  function showEmissions(on) { emisOn = !!on && !!emis; if (emisOn) runoffOn = false; repaintDrapes(); }
+  function setEmissionsView({ pollutant, mode, opacity } = {}) {
+    if (!emis) return null;
+    if (pollutant) emis.setPollutant(pollutant); if (mode) emis.setMode(mode); if (opacity != null) emis.setOpacity(opacity);
+    if (emisOn) repaintDrapes();
+    return { ...emis.current, opacity: emis.opacity };
+  }
   function setSurfaceWaterOpacity(v) { if (!runoff) return; runoff.setOpacity(v); if (runoffOn) repaintDrapes(); }
   // ---- SPRI pins (pollution brief, Stage 2; screen only) ----
   function setPollutionPins(sec, { grid, heights, on = spriOn, colours, selection } = {}) {
@@ -1312,7 +1331,7 @@ export function createScene(container) {
   return { renderer, scene, camera, controls, view, meshes, focalMm, setContext, showContext, showEnergy, showLabels, get labelsOn() { return labelsOn; }, contextInfo, showScaleBar, get scaleBarOn() { return scaleOn; }, get apron() { return apron; }, setModel, setDrape, setLook, setVisible, setView, setSpin,
     cameraAngles, setCameraAngles, setInkWidth, setBrushwork,
     setSun, setFov, setHeightScale, setBackground, setPrintColours, setScreenColours, setShadow, grab,
-    pause, resume, renderAt, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, setWaterSupply, showWaterSupply, get supplyOn() { return supplyOn; }, setSurfaceWater, showSurfaceWater, setSurfaceWaterOpacity, get runoffOn() { return runoffOn; }, setPollutionPins, showPollutionPins, selectPollution, setPollutionLabels, get spriOn() { return spriOn; }, get spriSelection() { return spri?.selection ?? null; }, get spriLabelsOn() { return spri?.labelsOn ?? true; }, get runoffOpacity() { return runoff?.opacity ?? null; }, get datacentreOn() { return dcOn; } };
+    pause, resume, renderAt, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, setWaterSupply, showWaterSupply, get supplyOn() { return supplyOn; }, setSurfaceWater, showSurfaceWater, setSurfaceWaterOpacity, get runoffOn() { return runoffOn; }, setPollutionPins, showPollutionPins, selectPollution, setPollutionLabels, get spriOn() { return spriOn; }, setEmissions, showEmissions, setEmissionsView, get emisOn() { return emisOn; }, get emissions() { return emis ? { ...emis.current, opacity: emis.opacity } : null; }, get spriSelection() { return spri?.selection ?? null; }, get spriLabelsOn() { return spri?.labelsOn ?? true; }, get runoffOpacity() { return runoff?.opacity ?? null; }, get datacentreOn() { return dcOn; } };
 }
 
 // Separate wall triangles (|normal z| small) from the top cap and the

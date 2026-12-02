@@ -1,6 +1,7 @@
 // Shareable view state in the page URL:
 //   ?site=<id>&style=guthrie|field|anthropogenic&az=<deg>&el=<deg>&ctx=landscape|energy|landscape,energy|geology&labels=1&dc=0&water=supply
 // (water: the water layers shown, off by default: supply = Scottish Water supply catchments, runoff = SEPA surface-water extents)
+// (naei: the NAEI drape shown, off by default: naei=<pollutant>[~site][~<opacity %>])
 // (spri: the SPRI pins shown, off by default: spri=1, or spri=<year>~<medium>~<pollutant>[~nolabels] for another selection)
 // (ctx: the context view; labels=1: labels shown, off by default; dc=0: the proposed data centre hidden; it is shown by default where the planning record has it)
 // (style=mossmorran, from links made before that look was retired, opens as guthrie)
@@ -42,6 +43,7 @@ export function parseView(search) {
   else if (p.get('dc') === '0') out.dc = false;
   if (p.has('water')) out.water = WATER_LAYERS.filter(w => p.get('water').split(',').includes(w)).join(',');
   if (p.has('spri')) { const v = parseSpri(p.get('spri')); if (v) out.spri = v; }
+  if (p.has('naei')) { const v = parseNaei(p.get('naei')); if (v) out.naei = v; }
   return out;
 }
 
@@ -49,11 +51,12 @@ export function parseView(search) {
 // A key set to null or undefined is removed.
 export function viewSearch(search, view) {
   const p = new URLSearchParams(search);
-  for (const k of ['site', 'style', 'az', 'el', 'ctx', 'labels', 'dc', 'water', 'spri']) {
+  for (const k of ['site', 'style', 'az', 'el', 'ctx', 'labels', 'dc', 'water', 'spri', 'naei']) {
     if (!(k in view)) continue;
     const v = view[k];
     if (k === 'labels') { if (v === true) p.set(k, '1'); else p.delete(k); continue; }
     if (k === 'water') { const w = WATER_LAYERS.filter(x => String(v || '').split(',').includes(x)).join(','); if (w) p.set(k, w); else p.delete(k); continue; }
+    if (k === 'naei') { const w = naeiParam(v); if (w) p.set(k, w); else p.delete(k); continue; }
     if (k === 'spri') { const w = spriParam(v); if (w) p.set(k, w); else p.delete(k); continue; }
     if (k === 'dc') { if (v === false) p.set(k, '0'); else p.delete(k); continue; }   // on by default: only dc=0 is written
     if (v === null || v === undefined || (typeof v === 'number' && !Number.isFinite(v))) { p.delete(k); continue; }
@@ -100,5 +103,23 @@ export function parseSpri(s) {
   const out = { on: true, medium: medium.slice(0, 40), pollutant: pollutant.slice(0, 120) };
   if (year) out.year = year;
   if (flag === 'nolabels') out.labels = false;
+  return out;
+}
+
+// The NAEI drape in the URL. { on, pollutant, mode, opacity } <-> 'nox',
+// 'nox~site', 'nox~~60' (opacity in %); null when off. Defaults are left out.
+const NAEI_CODE = /^[a-z0-9_]{1,12}$/;
+export function naeiParam(v, defaults = { mode: 'sites', opacity: 0.7 }) {
+  if (!v || !v.on || !NAEI_CODE.test(v.pollutant || '')) return null;
+  const mode = v.mode === 'site' ? 'site' : '', op = v.opacity != null && Math.abs(v.opacity - defaults.opacity) > 0.004 ? String(Math.round(v.opacity * 100)) : '';
+  return [v.pollutant, mode, op].join('~').replace(/~+$/, '');
+}
+export function parseNaei(s) {
+  const [pollutant, mode, op] = String(s || '').split('~');
+  if (!NAEI_CODE.test(pollutant || '')) return null;
+  const out = { on: true, pollutant };
+  if (mode === 'site') out.mode = 'site';
+  const n = Number(op);
+  if (op && Number.isFinite(n) && n >= 10 && n <= 100) out.opacity = n / 100;
   return out;
 }

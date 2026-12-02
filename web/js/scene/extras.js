@@ -5,6 +5,7 @@
 import { EVIDENCE } from './palettes.js';
 import { SW_COLOURS, legendRows } from './surface-water-math.js';
 import { ALL, MEDIUM_COLOURS, mediaOptions, pollutantOptions, scaleNote } from './pollution-pins-math.js';
+import { RAMP, legendRows as emissionLegend, unitLabel } from './emissions-drape-math.js';
 
 // Strings the extras use (keys of data/i18n); the offline viewer carries them resolved.
 export const EXTRAS_KEYS = ['preview.why', 'context.layer', 'context.layer.why', 'energy.layer', 'energy.layer.why', 'geology.view',
@@ -37,7 +38,8 @@ export function wireWhy(root) {
 export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag, seed, text, onChange = () => {}, treeSlot = null, context = null, bbox = null, relief = null,
   contextSlot = null, contextView = null, onContextView = () => {}, labels = false, onLabels = () => {},
   water = null, waterLayers = null, supplyOn = false, runoffOn = false, runoffOpacity = null, onWater = () => {},
-  pollution = null, pollutionLayers = null, spriOn = false, spriSelection = null, spriLabels = true, onPollution = () => {} }) {
+  pollution = null, pollutionLayers = null, spriOn = false, spriSelection = null, spriLabels = true, onPollution = () => {},
+  naeiOn = false, naeiView = null, naeiBreaks = null }) {
   treeSlot?.querySelector('[data-tree-factor]')?.parentElement.remove();   // a rebuild: drop the last model's slider
   const pc = scene.setProps(props, { grid, heights, zExag, seed });
   // Turbines, pylons and lines have no rows of their own: the electricity
@@ -179,6 +181,55 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
       fill(); scene.selectPollution(sel);
     }
   }
+  // NAEI emissions drape (MODELLED; screen only, off by default): a pollutant
+  // picker, class breaks across all curated sites or this site only, opacity,
+  // and the class legend. It and the surface-water drape exclude each other.
+  ul.querySelector('[data-pollution="naei"]')?.closest('li').remove();
+  const na = pollution?.naei, naL = (pollutionLayers || []).find(l => l.id === 'naei');
+  let naei = null;
+  if (na && naL) {
+    naei = scene.setEmissions(na, { on: !!naeiOn, shared: naeiBreaks, ...(naeiView || {}) });
+    if (naei) {
+      const li = document.createElement('li');
+      const swatch = `background:linear-gradient(90deg,${RAMP.map((c, i) => `${c} ${i * 20}% ${(i + 1) * 20}%`).join(',')});outline:1px solid ${EVIDENCE.coal};outline-offset:-1px`;
+      const op = naei.opacity;
+      li.innerHTML = `<label class="check"><input type="checkbox"${naeiOn ? ' checked' : ''} data-pollution="naei"><span class="swatch" style="${swatch}"></span>${naL.name}${whyButton(text('preview.why'))}</label>
+        <div class="spri-controls" data-naei-controls${naeiOn ? '' : ' hidden'}>
+          <label for="naei-pollutant">Pollutant</label><select id="naei-pollutant" data-naei-pollutant>${naei.codes.map(c => `<option value="${c}">${na.pollutants[c].pollutant}</option>`).join('')}</select>
+          <div class="spri-media" role="radiogroup" aria-label="Colour classes">
+            <label class="check"><input type="radio" name="naei-mode" value="sites"${naei.mode === 'sites' ? ' checked' : ''}>Classes across all sites</label>
+            <label class="check"><input type="radio" name="naei-mode" value="site"${naei.mode === 'site' ? ' checked' : ''}>This site only</label></div>
+          <label class="range" style="grid-column:1/-1">${naL.opacity_label || 'Opacity'}<input type="range" min="0.2" max="1" step="0.05" value="${op}" data-naei-opacity><output>${Math.round(op * 100)}%</output></label>
+          <div class="spri-scale" data-naei-legend style="grid-column:1/-1"></div></div>
+        ${whyBox(`<p>${naL.why}</p>`)}`;
+      ul.append(li);
+      const box = li.querySelector('[data-pollution="naei"]'), ctl = li.querySelector('[data-naei-controls]');
+      const pEl = ctl.querySelector('[data-naei-pollutant]'), legEl = ctl.querySelector('[data-naei-legend]');
+      const runoffBox = ul.querySelector('[data-water="runoff"]');
+      const legend = cur => {
+        const p = cur.pollutant;
+        legEl.innerHTML = `<div>${unitLabel(p)}</div>` + emissionLegend(cur.breaks, p.unit).map(r => `<div><span class="dot" style="border-radius:0;background:${r.colour}"></span>${r.text}</div>`).join('')
+          + `<div>Class breaks: quantiles ${cur.mode === 'site' ? 'of this model\'s cells' : 'across all curated sites'} (ASSUMED). ${na.caveat}</div>`
+          + (/^co2$/.test(cur.code) && p.unit_note ? `<div>${p.unit_note}</div>` : '');
+        li.dataset.legend = JSON.stringify(emissionLegend(cur.breaks, p.unit).map(r => ({ colour: r.colour, text: `${r.text} (MODELLED)` })));
+        li.dataset.assumed = `NAEI colour classes: quantiles ${cur.mode === 'site' ? 'of this model\'s cells' : 'across all curated sites'}; ramp and opacity.`;
+      };
+      pEl.value = naei.code; legend(naei);
+      const update = v => { legend(scene.setEmissionsView(v)); onPollution(); onChange(); };
+      pEl.onchange = () => update({ pollutant: pEl.value });
+      for (const r of ctl.querySelectorAll('[name=naei-mode]')) r.onchange = () => update({ mode: r.value });
+      const o = ctl.querySelector('[data-naei-opacity]');
+      o.oninput = () => { scene.setEmissionsView({ opacity: +o.value }); o.nextElementSibling.textContent = `${Math.round(o.value * 100)}%`; };
+      o.onchange = () => onPollution();
+      box.onchange = e => {
+        scene.showEmissions(e.target.checked); ctl.hidden = !e.target.checked;
+        if (e.target.checked && runoffBox?.checked) { runoffBox.checked = false; onWater(waterValue()); }
+        onPollution(); onChange();
+      };
+      runoffBox?.addEventListener('change', e => { if (e.target.checked && box.checked) { box.checked = false; ctl.hidden = true; scene.showSurfaceWater(true); onPollution(); } });
+      if (naeiOn && runoffBox?.checked) runoffBox.checked = false;
+    }
+  }
   // Context views (never printed): one at a time, all three options visible.
   //   Terrain: the land, routes, water, buildings and names round the model;
   //   Electricity Grid: pylons, poles and lines only, the model's edge giving way to the background;
@@ -233,7 +284,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     li.querySelector('[data-labels]').onchange = e => { scene.showLabels(e.target.checked); onLabels(e.target.checked); onChange(); };
   }
   wireWhy(ul);
-  return { props: pc, pits: pitCounts, context: ctx, supply, runoff, spri, setContextView: v => setView(v) };
+  return { props: pc, pits: pitCounts, context: ctx, supply, runoff, spri, naei, setContextView: v => setView(v) };
 }
 
 // The scale bar's row in the layer list (on by default; screen only, as the bar).

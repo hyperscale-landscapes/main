@@ -135,3 +135,17 @@ def test_quantile_breaks_collapse_ties():
     assert naei.quantile_breaks(range(1, 11), k=5) == pytest.approx([2.8, 4.6, 6.4, 8.2])
     assert naei.quantile_breaks([1, 1, 1, 1, 5], k=5) == [1.0, pytest.approx(1.8)]
     assert naei.quantile_breaks([], k=5) == []
+
+
+def test_grid_nodes_follow_bng_into_the_app_frame():
+    """A cell corner lands where BNG puts it in the model's frame: the model's
+    centre, taken through BNG and back, is the frame's centre."""
+    from hyperscale_landscapes.providers.arcgis import transformer
+    place, W, H = spri.app_frame(BB)
+    e, n = transformer(4326, 27700).transform((BB["min_lon"] + BB["max_lon"]) / 2, (BB["min_lat"] + BB["max_lat"]) / 2)
+    nodes = naei.nodes_app(BB, (e, n), 2, 1)
+    assert len(nodes) == 3 * 2 * 2
+    assert abs(nodes[0] - W / 2) < 1 and abs(nodes[1] - H / 2) < 1            # NW corner of cell (0, 0)
+    dx, dy = nodes[2] - nodes[0], nodes[3] - nodes[1]                          # one cell east along the row
+    assert 990 < math.hypot(dx, dy) < 1010 and abs(dy) < 60                    # 1 km, turned a little (grid convergence)
+    assert nodes[7] < nodes[1] - 900                                           # the next row is a cell south

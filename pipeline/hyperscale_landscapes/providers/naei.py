@@ -166,6 +166,22 @@ def model_cells(bb: dict, origin: tuple[float, float], w: int, h: int, cs: float
     return share
 
 
+def nodes_app(bb: dict, origin: tuple[float, float], w: int, h: int, cs: float = CELL_M) -> list[float]:
+    """The clipped grid's cell corners, transformed from BNG into the app frame
+    (metres east and north of the model's SW corner, as the SPRI pins), so the
+    web app can draw each 1 km cell where it falls: BNG is turned a little
+    against the lat/lon model. Flat [x0, y0, x1, y1, ...], w + 1 per row,
+    rows from the north edge of the clip."""
+    from .spri import app_frame
+    place, _, _ = app_frame(bb)
+    W, N = origin
+    out = []
+    for j in range(h + 1):
+        for i in range(w + 1):
+            out += place(W + i * cs, N - j * cs)["app"]
+    return out
+
+
 def clip(bb: dict, code: str, year: int = YEAR, cache_dir: Path = DEFAULT_CACHE) -> dict:
     hdr, a, rec = total_grid(code, year, cache_dir)
     env = bng_envelope(bb, CELL_M)          # the model area plus one cell
@@ -182,7 +198,9 @@ def clip(bb: dict, code: str, year: int = YEAR, cache_dir: Path = DEFAULT_CACHE)
                  "origin_bng": [origin[0], origin[1]], "origin_is": "north-west corner of cell (0, 0); rows run south",
                  "scale": q["scale"], "offset": q["offset"], "nodata": q["nodata"],
                  "data": q["q"].ravel().tolist(),
-                 "model_share": [round(float(x), 3) for x in share.ravel()]},
+                 "model_share": [round(float(x), 3) for x in share.ravel()],
+                 "nodes_app": nodes_app(bb, origin, w, h, hdr["cellsize"]),
+                 "nodes_are": "cell corners in app-frame metres east and north of the model's SW corner, flat [x, y, ...], (w + 1) per row, rows from the north"},
         "stats_model_cells": ({"cells": int(inside.size), "min": float(inside.min()), "median": float(np.median(inside)),
                                "max": float(inside.max())} if inside.size else {"cells": 0}),
         "uk_grid_total_t": float(np.nansum(a)),

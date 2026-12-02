@@ -28,6 +28,8 @@ export const MODULES = {
   'hl/surface-water-math': 'js/scene/surface-water-math.js',
   'hl/pollution-pins': 'js/scene/pollution-pins.js',
   'hl/pollution-pins-math': 'js/scene/pollution-pins-math.js',
+  'hl/emissions-drape': 'js/scene/emissions-drape.js',
+  'hl/emissions-drape-math': 'js/scene/emissions-drape-math.js',
   'hl/subsurface-info': 'js/scene/subsurface-info.js',
   'hl/extras': 'js/scene/extras.js',
   'hl/export/walls': 'js/export/walls.js',
