@@ -175,7 +175,7 @@
         },
         {
           "id": "naei",
-          "name": "Modelled emissions (NAEI, 1 km)",
+          "name": "Estimated atmospheric emissions (NAEI, 1 km)",
           "print": false,
           "label": "MODELLED",
           "why": "The UK emissions inventory spreads national totals onto 1 km squares using proxy data such as traffic, population and reported point sources. Each square is an estimate of what is emitted there in a year: not a measurement, and not what people breathe. Screen only.",

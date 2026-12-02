@@ -227,7 +227,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
         const p = cur.pollutant;
         const breaksNote = `Class breaks: quantiles ${cur.mode === 'site' ? 'of this model\'s cells' : 'across all curated sites'} (ASSUMED). ${na.caveat}`;
         legEl.innerHTML = legendSlot
-          ? `<h4>Modelled emissions (NAEI, 1 km): ${p.pollutant}, ${p.year}</h4><div class="leg-unit">${unitLabel(p)}</div>`
+          ? `<h4>Estimated atmospheric emissions (NAEI, 1 km): ${p.pollutant}, ${p.year}</h4><div class="leg-unit">${unitLabel(p)}</div>`
             + emissionLegend(cur.breaks, p.unit).map(r => `<div class="leg-row"><span class="leg-key"><span class="sq" style="background:${r.colour}"></span></span>${r.text}</div>`).join('')
             + `<p class="leg-note">One square per 1 km NAEI grid cell. ${breaksNote}</p>` + (/^co2$/.test(cur.code) && p.unit_note ? `<p class="leg-note">${p.unit_note}</p>` : '')
           : `<div>${unitLabel(p)}</div>` + emissionLegend(cur.breaks, p.unit).map(r => `<div><span class="dot" style="border-radius:0;background:${r.colour}"></span>${r.text}</div>`).join('')
@@ -259,7 +259,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     const parts = [...legendSlot.querySelectorAll('[data-legend-part]')];
     let empty = legendSlot.querySelector('[data-legend-empty]');
     if (!empty) { empty = document.createElement('p'); empty.className = 'hint'; empty.dataset.legendEmpty = ''; legendSlot.prepend(empty); }
-    empty.textContent = 'Turn on Reported industrial releases (SPRI) or Modelled emissions (NAEI) in Layers to see their legends here.';
+    empty.textContent = 'Turn on Reported industrial releases (SPRI) or Estimated atmospheric emissions (NAEI) in Layers to see their legends here.';
     empty.hidden = parts.some(p => !p.hidden);
     legendSlot.hidden = !parts.length;
     onLegend(!legendSlot.hidden);
