@@ -115,6 +115,35 @@ export function createScene(container) {
     clampCamera();
   }
   controls.addEventListener('change', clampTarget);
+  // Arrow keys, once the view has focus (a click or Tab): left and right turn
+  // the camera round the model, up and down raise and lower it; with Shift
+  // they move it across the model instead. Held keys repeat.
+  const KEY_TURN_DEG = 4, KEY_MOVE = 0.04;     // degrees per press; share of the view distance per press
+  renderer.domElement.tabIndex = 0;
+  renderer.domElement.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown');
+  renderer.domElement.addEventListener('keydown', e => {
+    const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (!dir || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    keyNudge(dir[0], dir[1], e.shiftKey);
+  });
+  function keyNudge(dx, dy, move = false) {
+    const off = camera.position.clone().sub(controls.target);
+    if (move) {
+      // pan along the ground: right as seen on screen, and forward (away from the camera)
+      const d = off.length() * KEY_MOVE;
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+      const fwd = off.clone().setY(0).normalize().negate();
+      const step = right.multiplyScalar(dx * d).add(fwd.multiplyScalar(dy * d));
+      controls.target.add(step); camera.position.add(step);
+    } else {
+      const sph = new THREE.Spherical().setFromVector3(off), rad = THREE.MathUtils.degToRad(KEY_TURN_DEG);
+      sph.theta -= dx * rad;                               // right: the camera goes round to the right
+      sph.phi = THREE.MathUtils.clamp(sph.phi - dy * rad, Math.max(controls.minPolarAngle, 1e-3), controls.maxPolarAngle);
+      camera.position.copy(controls.target).add(off.setFromSpherical(sph));
+    }
+    controls.update();
+  }
   // Lowest camera height (world y) at world (x, z): the displayed ground plus a
   // clearance well beyond the near plane, or -Infinity off the model.
   const CAMERA_CLEARANCE = 2;      // mm
@@ -1331,7 +1360,7 @@ export function createScene(container) {
   return { renderer, scene, camera, controls, view, meshes, focalMm, setContext, showContext, showEnergy, showLabels, get labelsOn() { return labelsOn; }, contextInfo, showScaleBar, get scaleBarOn() { return scaleOn; }, get apron() { return apron; }, setModel, setDrape, setLook, setVisible, setView, setSpin,
     cameraAngles, setCameraAngles, setInkWidth, setBrushwork,
     setSun, setFov, setHeightScale, setBackground, setPrintColours, setScreenColours, setShadow, grab,
-    pause, resume, renderAt, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, setWaterSupply, showWaterSupply, get supplyOn() { return supplyOn; }, setSurfaceWater, showSurfaceWater, setSurfaceWaterOpacity, get runoffOn() { return runoffOn; }, setPollutionPins, showPollutionPins, selectPollution, setPollutionLabels, get spriOn() { return spriOn; }, setEmissions, showEmissions, setEmissionsView, get emisOn() { return emisOn; }, get emissions() { return emis ? { ...emis.current, opacity: emis.opacity } : null; }, get spriSelection() { return spri?.selection ?? null; }, get spriLabelsOn() { return spri?.labelsOn ?? true; }, get runoffOpacity() { return runoff?.opacity ?? null; }, get datacentreOn() { return dcOn; } };
+    pause, resume, renderAt, keyNudge, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, setWaterSupply, showWaterSupply, get supplyOn() { return supplyOn; }, setSurfaceWater, showSurfaceWater, setSurfaceWaterOpacity, get runoffOn() { return runoffOn; }, setPollutionPins, showPollutionPins, selectPollution, setPollutionLabels, get spriOn() { return spriOn; }, setEmissions, showEmissions, setEmissionsView, get emisOn() { return emisOn; }, get emissions() { return emis ? { ...emis.current, opacity: emis.opacity } : null; }, get spriSelection() { return spri?.selection ?? null; }, get spriLabelsOn() { return spri?.labelsOn ?? true; }, get runoffOpacity() { return runoff?.opacity ?? null; }, get datacentreOn() { return dcOn; } };
 }
 
 // Separate wall triangles (|normal z| small) from the top cap and the

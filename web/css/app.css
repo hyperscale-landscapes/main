@@ -228,3 +228,7 @@ footer.site .logos > img { width: 100%; max-width: 14rem; height: auto; }
 .spri-controls .spri-media { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .2rem .6rem; }
 .spri-controls .dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; border: 1px solid var(--ink); margin-right: .25rem; vertical-align: -1px; }
 .spri-controls .spri-scale { grid-column: 1 / -1; color: var(--grey); }
+
+/* The 3D view takes the arrow keys once focused: show where focus is. */
+.view canvas:focus { outline: none; }
+.view canvas:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
