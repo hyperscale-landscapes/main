@@ -35,6 +35,7 @@ import { mountStudio, geologyNote, lookNote } from './scene/studio.js';
 import { PALETTES, EVIDENCE } from './scene/palettes.js';
 import { buildViewer } from './export/viewer.js';
 import { waterGeoJSON, waterManifest } from './export/water.js';
+import { pollutionCSV, pollutionManifest } from './export/pollution.js';
 import { computeSection, sectionSVG, svgToPNG } from './export/section.js';
 import { fontFaceCSS } from './fonts.js';
 import { captionLines, altText as draftAlt } from './scene/caption.js';
@@ -271,7 +272,7 @@ function showPreview() {
   if (!scene) {
     scene = createScene($('view'));
     studio = mountStudio($('studio'), scene, {
-      caption: () => captionLines({ name: state.name, exaggeration: exaggerationText(), sources: sourcesText(), legend: boundaryLegend(), water: waterLegend() }),
+      caption: () => captionLines({ name: state.name, exaggeration: exaggerationText(), sources: sourcesText(), legend: boundaryLegend(), water: waterLegend(), pollution: pollutionLegend() }),
       filename: () => `${slug()}-${new Date().toISOString().slice(0, 10)}`,
       printColours: printColourMap, fontCSS: fontFaceCSS, layerList: () => $('layer-list'),
       alt: () => draftAlt({ name: state.name, report: state.model.model.report, exaggeration: exaggerationText(), surface: SURFACES[state.surface].label.toLowerCase() }),
@@ -325,6 +326,7 @@ function showPreview() {
   state.ctxView = contextViewValue();
   mountScaleRow(ul, scene, { text: t });
   showWaterDownloads();
+  showPollutionDownloads();
   mountDatacentre(model, opts);
   studio.refreshGeology();
   const counts = model.report.counts;
@@ -562,10 +564,11 @@ $('dl-viewer').onclick = async () => {
     const blob = await buildViewer({
       model, legend, colours, printColours: printColourMap(), caption, zExag: opts.zExag, slug: slug(),
       seed: siteSeed(), view: { look: scene.view.look, brushwork: scene.view.brushwork, relief: scene.view.relief, crowns: scene.view.crowns, mist: { ...scene.view.mist }, contours: scene.view.contours, ctx: state.ctxView, labels: scene.labelsOn,
-        water: waterView(), runoffOpacity: scene.runoffOpacity },
+        water: waterView(), runoffOpacity: scene.runoffOpacity, spri: spriView(), naei: naeiView() },
       relief: reliefOf(model, opts),
       props: state.bundle?.props || null, subsurface: state.bundle?.subsurface || null,
       water: state.bundle?.water ? { section: state.bundle.water, layers: state.layers.water?.sublayers || null } : null,
+      pollution: state.bundle?.pollution ? { section: state.bundle.pollution, layers: state.layers.pollution?.sublayers || null, breaks: state.naeiBreaks } : null,
       context: state.bundle?.context ? { ...state.bundle.context, model_bbox: state.bundle.bbox } : null,
       datacentre: state.dcPlan || model.vectors?.boundary ? { plan: state.dcPlan, on: !!state.dcOn, boundaryOn: state.boundaryOn !== false,
         caption: state.dcPlan ? dcCaptionLine(state.massing, state.dcPlan, { zExag: opts.zExag }) : '',
@@ -591,6 +594,18 @@ $('dl-water-manifest').onclick = () => {
   const m = waterManifest(state.bundle.water, { name: state.name, bbox: state.bundle.bbox || state.bbox, shown: waterShown() });
   save(new Blob([JSON.stringify(m, null, 2)], { type: 'application/json' }), `${slug()}-water-manifest.json`);
 };
+// Pollution layers: a provenance manifest and a CSV of SPRI releases and NAEI cells, generated from the bundle.
+$('dl-pollution-csv').onclick = () => save(new Blob([pollutionCSV(state.bundle.pollution)], { type: 'text/csv' }), `${slug()}-pollution.csv`);
+$('dl-pollution-manifest').onclick = () => {
+  const e = scene.emissions;
+  const m = pollutionManifest(state.bundle.pollution, { name: state.name, bbox: state.bundle.bbox || state.bbox, shown: { spri: !!scene.spriOn, naei: !!scene.emisOn },
+    spriSelection: scene.spriSelection, naeiView: e ? { code: e.code, mode: e.mode, opacity: e.opacity } : null, shared: state.naeiBreaks });
+  save(new Blob([JSON.stringify(m, null, 2)], { type: 'application/json' }), `${slug()}-pollution-manifest.json`);
+};
+function showPollutionDownloads() {
+  const has = !!state.bundle?.pollution;
+  $('pollution-downloads').hidden = $('pollution-downloads-hint').hidden = !has;
+}
 function showWaterDownloads() {
   const has = !!(state.bundle?.water?.supply_catchments || state.bundle?.water?.surface_water);
   $('water-downloads').hidden = $('water-downloads-hint').hidden = !has;

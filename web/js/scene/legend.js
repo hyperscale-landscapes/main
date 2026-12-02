@@ -8,7 +8,12 @@
 //
 // Items: { head, big? } | { swatch: canvas | CSS colour, text } | { mark, text } | { note }.
 
+import { MEDIA, MEDIUM_COLOURS, NONE_COLOUR } from './pollution-pins-math.js';
+
 const INK = '#221d18', COAL = '#15110e', RED = '#8b0d06', LINE = '#ff4d1f', PAPER = '#fffaec';
+// An SPRI pin: a stem and a round head (pollution brief).
+const pinMark = (fill, { stroke = INK, dash = null, dot = false } = {}) => [{ path: 'M13 16 L13 7', stroke, w: 1.6, ...(dash ? { dash } : {}) },
+  { circle: [13, 5, 4.5], fill, stroke, w: 1.3 }, ...(dot ? [{ circle: [13, 5, 1.5], fill: stroke }] : [])];
 
 // Small symbols in a 26 x 16 box, as primitives both canvas and SVG can draw.
 export const MARKS = {
@@ -28,11 +33,21 @@ export const MARKS = {
   turbine: [{ path: 'M13 16 L13 6', stroke: INK, w: 1.6 },
     { path: 'M13 6 L13 -1 M13 6 L7 10 M13 6 L19 10', stroke: INK, w: 1.4 }, { circle: [13, 6, 1.6], fill: INK }],
   tree: [{ circle: [9, 9, 5.5], fill: '#5f6141', stroke: INK, w: 0.8 }, { circle: [17, 8, 5], fill: '#666842', stroke: INK, w: 0.8 }],
+  ...Object.fromEntries(MEDIA.map(m => [`pin:${m}`, pinMark(MEDIUM_COLOURS[m])])),
+  pinNone: pinMark(NONE_COLOUR),
+  pinPale: pinMark('rgba(255,250,236,0.92)', { stroke: '#7d756a', dot: true }),
+  pinDashed: pinMark(PAPER, { dash: [2, 1.6] }),
+  pinEdge: [{ path: 'M2 15 L24 15', stroke: INK, w: 1 }, ...pinMark(PAPER).map(p => ({ ...p }))],
 };
 
 // Headings for the water layers' legend groups.
 export const WATER_GROUPS = [['DATA', 'Water: DATA (as published)'], ['MODELLED', 'Water: MODELLED (model output, not observation)'],
   ['ASSUMED', 'Water: ASSUMED (display choices)'], ['SCHEMATIC', 'Water: SCHEMATIC (symbols, not data)']];
+
+// Headings for the pollution layers' legend groups (pollution brief, Stage 4),
+// apart from the water groups: SPRI and NAEI measure different things.
+export const POLLUTION_GROUPS = [['REPORTED', 'Pollution: REPORTED (by operators to SEPA)'], ['MODELLED', 'Pollution: MODELLED (estimates, not measurements)'],
+  ['ASSUMED', 'Pollution: ASSUMED (display choices)'], ['SCHEMATIC', 'Pollution: SCHEMATIC (symbols, not data)']];
 
 // Draw a mark with its box's top-left at (x, y), `k` px per box unit.
 export function drawMark(g, kind, x, y, k = 1) {
@@ -69,6 +84,7 @@ export function markSVGOf(kind, x, y) {
 export function mapKeyItems(list, { elec = {}, redLine = null, geology = false, context = null } = {}) {
   const items = [{ head: 'On the map' }];
   const water = { DATA: [], MODELLED: [], ASSUMED: [], SCHEMATIC: [] };
+  const pol = { REPORTED: [], MODELLED: [], ASSUMED: [], SCHEMATIC: [] };
   if (redLine) items.push({ mark: 'redLine', text: redLine.replace(/^Red line:\s*/, 'Red line: ').replace(/\.$/, '') });
   for (const li of list?.querySelectorAll(':scope > li') || []) {
     const input = li.querySelector('label.check input[type=checkbox]');
@@ -91,6 +107,26 @@ export function mapKeyItems(list, { elec = {}, redLine = null, geology = false, 
       for (const r of JSON.parse(li.dataset.legend || '[]')) water.MODELLED.push(r.outline ? { mark: 'ccOutline', text: r.text } : { swatch: r.colour, text: r.text });
       if (li.dataset.assumed) water.ASSUMED.push({ note: li.dataset.assumed });
     }
+    else if (input.dataset.pollution === 'spri') {
+      const d = li.dataset, media = JSON.parse(d.media || '[]');
+      if (d.sel) pol.REPORTED.push({ note: d.sel });
+      for (const m of media) pol.REPORTED.push({ mark: `pin:${m}`, text: `Head colour: most of it ${m === 'Waste transfer' ? 'sent off site as waste' : `released to ${m.toLowerCase()}`} (SPRI)` });
+      if (+d.sites) pol.REPORTED.push({ mark: 'pinNone', text: 'No return that year, or nothing above threshold for the selection (not a zero)' });
+      if (+d.regulated) pol.REPORTED.push({ mark: 'pinPale', text: `Permitted industrial site on the model with no SPRI return (SEPA authorised sites): ${d.regulated}` });
+      if (d.assumedPositions) pol.REPORTED.push({ mark: 'pinDashed', text: 'Position ASSUMED (dashed stem)' });
+      if (d.assumed) pol.ASSUMED.push({ note: d.assumed });
+      if (d.join) pol.ASSUMED.push({ note: d.join });
+      pol.SCHEMATIC.push({ mark: `pin:Air`, text: 'Pin shape, stem and head size are symbols, not data' });
+      if (d.edge) pol.SCHEMATIC.push({ mark: 'pinEdge', text: 'Site beyond the model: pin on the slab edge on the bearing to it; the label gives the distance' });
+    }
+    else if (input.dataset.pollution === 'naei') {
+      const d = li.dataset;
+      if (d.unit) pol.MODELLED.push({ note: d.unit });
+      for (const r of JSON.parse(d.legend || '[]')) pol.MODELLED.push({ swatch: r.colour, text: r.text });
+      if (d.caveat) pol.MODELLED.push({ note: d.caveat });
+      if (d.assumed) pol.ASSUMED.push({ note: d.assumed });
+      pol.SCHEMATIC.push({ swatch: 'rgba(34,29,24,0.35)', text: 'Faint lines: edges of the 1 km grid cells (the unit of the data)' });
+    }
     else if (input.dataset.water === 'supply' && !/\(none here\)/.test(label)) {
       water.DATA.push({ mark: 'catchment', text: `${label.replace(/\s*\(\d+\)$/, '')}: boundary and plant code (Scottish Water)` },
         { mark: 'catchmentEdge', text: 'Where the model edge cuts a catchment' });
@@ -104,6 +140,7 @@ export function mapKeyItems(list, { elec = {}, redLine = null, geology = false, 
   // The water layers last, grouped by what kind of statement each mark makes
   // (water brief, Stage 4), so no other rows fall under a water heading.
   for (const [k, head] of WATER_GROUPS) if (water[k].length) items.push({ head }, ...water[k]);
+  for (const [k, head] of POLLUTION_GROUPS) if (pol[k].length) items.push({ head }, ...pol[k]);
   return items.length > 1 ? items : [];
 }
 

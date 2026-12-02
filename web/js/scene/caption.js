@@ -3,18 +3,18 @@
 // the top, so a single crop rarely removes both.
 
 // legend: an optional line explaining marks drawn on the model (e.g. the red line).
-// water: an optional line for the water layers shown (kept apart from `legend`,
+// water / pollution: optional lines for the water and pollution layers shown (kept apart from `legend`,
 // which the map key also reads as the red line's text).
 // A caption may also carry `key`: legend items (scene/legend.js), drawn as a
 // band between the image and the caption when the studio's legend is ticked.
 import { keyBand } from './legend.js';
 
-export function captionLines({ name, exaggeration, sources, legend = null, water = null, date = new Date() }) {
+export function captionLines({ name, exaggeration, sources, legend = null, water = null, pollution = null, date = new Date() }) {
   const d = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   return {
     title: name || 'Terrain model',
     disclosure: exaggeration,
-    sources, ...(legend ? { legend } : {}), ...(water ? { water } : {}),
+    sources, ...(legend ? { legend } : {}), ...(water ? { water } : {}), ...(pollution ? { pollution } : {}),
     footer: `Made ${d} with Hyperscale Landscapes`,
     top: `${name || 'Terrain model'} · ${exaggeration} · ${sources.split(';')[0]} and others · ${d}`,
   };
@@ -46,7 +46,7 @@ function layout(W, caption) {
   const titleFs = Math.round(fs * 1.25);
   m.font = font(fs);
   const srcLines = wrap(m, caption.sources, W - 2 * pad);
-  const legendText = [caption.legend, caption.water].filter(Boolean).join(' ');
+  const legendText = [caption.legend, caption.water, caption.pollution].filter(Boolean).join(' ');
   const legendLines = legendText ? wrap(m, legendText, W - 2 * pad) : [];
   const footLines = wrap(m, caption.footer, W - 2 * pad);
   m.font = font(titleFs, 700); const tw = m.measureText(caption.title).width;

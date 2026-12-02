@@ -154,6 +154,10 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
         <div class="spri-scale" data-spri-scale></div></div>` : ''}
       ${whyBox(`<p>${spL.why}</p>`)}`;
     ul.append(li);
+    li.dataset.sites = String(n); li.dataset.regulated = String(spri?.regulated ?? 0);
+    if ((sp.sites || []).some(s => !s.in_bbox)) li.dataset.edge = '1';
+    if ((sp.sites || []).some(s => s.location?.label === 'ASSUMED')) li.dataset.assumedPositions = '1';
+    li.dataset.join = `Permit numbers: ${sp.join?.method || 'joined by name'} (within ${sp.join?.radius_m ?? 500} m).`;
     const box = li.querySelector('[data-pollution]'), ctl = li.querySelector('[data-spri-controls]');
     box.onchange = e => { scene.showPollutionPins(e.target.checked); if (ctl) ctl.hidden = !e.target.checked; onPollution(); onChange(); };
     if (spri && ctl) {
@@ -170,6 +174,8 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
         pEl.innerHTML = `<option value="${ALL}">All pollutants (number reported)</option>` + opts.map(o => `<option value="${o.pollutant.replace(/"/g, '&quot;')}">${o.pollutant} (${o.sites} site${o.sites === 1 ? '' : 's'})</option>`).join('');
         pEl.value = sel.pollutant;
         ctl.querySelector('[data-spri-scale]').textContent = scaleNote(sel);
+        li.dataset.media = JSON.stringify(mediaOptions(sp, sel.year).filter(m => sel.medium === ALL || m === sel.medium));
+        li.dataset.sel = `SPRI ${sel.year}, ${sel.pollutant === ALL ? 'all pollutants' : sel.pollutant}${sel.medium === ALL ? '' : ` to ${sel.medium.toLowerCase()}`}: ${sp.sites.length} sites (${sp.counts?.in_bbox ?? 0} on the model).`;
         li.dataset.assumed = `${scaleNote(sel)} Buffer: ${+(sp.buffer_m / 1000).toFixed(1)} km beyond the model edge; sites beyond the model are drawn at the edge on the bearing to the site.`;
         for (const r of mEl.querySelectorAll('input')) r.onchange = () => apply({ medium: r.value });
       };
@@ -212,6 +218,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
           + `<div>Class breaks: quantiles ${cur.mode === 'site' ? 'of this model\'s cells' : 'across all curated sites'} (ASSUMED). ${na.caveat}</div>`
           + (/^co2$/.test(cur.code) && p.unit_note ? `<div>${p.unit_note}</div>` : '');
         li.dataset.legend = JSON.stringify(emissionLegend(cur.breaks, p.unit).map(r => ({ colour: r.colour, text: `${r.text} (MODELLED)` })));
+        li.dataset.unit = `${p.pollutant}, ${unitLabel(p)}: one square per 1 km NAEI grid cell.`; li.dataset.caveat = na.caveat;
         li.dataset.assumed = `NAEI colour classes: quantiles ${cur.mode === 'site' ? 'of this model\'s cells' : 'across all curated sites'}; ramp and opacity.`;
       };
       pEl.value = naei.code; legend(naei);

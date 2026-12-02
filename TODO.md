@@ -26,3 +26,18 @@ Work noted for later, not yet planned or approved. Site-record checks are in
   Scottish Water before any public release that shows the layer.
 - **Draft layer notes.** The "why" text for both water layers in
   `data/layers.json` is marked `why_status: "draft, for JC review"`.
+
+## Pollution (from docs/claude-code-prompt-pollution.md, Dec 2026)
+
+- **Licences.** SPRI workbooks, SEPA authorised sites and NAEI grids are all
+  "to verify" in DATA_LICENCES.md; the caption says so while either layer is
+  on. Confirm at the source before any public release that shows them.
+- **SPRI 2024.** Published only as a dashboard, with no full-data file (checked
+  2 Dec 2026). Add it to `providers/spri.py` FILES when SEPA publishes one.
+- **NAEI units.** t/km²/yr is inferred from the grid totals; CO₂ is mapped as
+  carbon (×44/12 for CO₂). Confirm both against the NAEI mapping methodology.
+- **NAEI sectors.** The 11 SNAP sector grids are in the cache but have no UI.
+- **Permit join.** SPRI has no authorisation number; 16 of 125 sites have no
+  permit matched by name within 500 m. A shared key from SEPA would replace it.
+- **Draft layer notes.** The "why" text for the pollution layers in
+  `data/layers.json` is marked `why_status: "draft, for JC review"`.
