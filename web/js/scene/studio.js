@@ -67,7 +67,7 @@ export function mountStudio(el, scene, host) {
       <label class="check"><input type="checkbox" name="shadow"> Ground shadow</label>
       <label class="check"><input type="checkbox" name="print"> Print colours</label>
     </fieldset>
-    <fieldset name="geoPanel" hidden><legend>Geology legends</legend>
+    <fieldset name="geoPanel" hidden><legend>Geology</legend>
       <label class="check"><input type="checkbox" name="legGeology"> Geology</label>
       <label class="check"><input type="checkbox" name="legBgs"> British Geological Survey</label>
       <div name="geoLegend" class="geo-legend"></div>
@@ -77,7 +77,7 @@ export function mountStudio(el, scene, host) {
           <button type="button" name="wallsSvg">SVG</button>
           <button type="button" name="geoManifest">Sources (JSON)</button>
         </div>
-        <p class="hint">The four walls of the model laid out flat at true horizontal scale, with the geology legend and the BGS notice. Non-commercial use only. The JSON lists the sources and the data notes.</p>
+        <p class="hint">The four walls of the model laid out flat at true horizontal scale, with the geology legend and the BGS notice. Non-commercial use only.</p>
         <p class="hint" name="geoInfo" aria-live="polite"></p>
       </div>
     </fieldset>

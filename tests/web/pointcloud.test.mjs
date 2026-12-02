@@ -58,3 +58,16 @@ test('glyphs, box and trees', () => {
 });
 
 test('the look is registered for the URL', () => assert.ok(STYLES.includes('pointcloud')));
+
+test('turbine strokes become four-line tubes of the given radius (Ursula)', async () => {
+  const { tubeGlyph, turbineGlyph } = await import('../../web/js/scene/pointcloud-math.js');
+  const unit = turbineGlyph(0.6), t = tubeGlyph(unit, 0.02);
+  assert.equal(t.length, unit.length * 4);
+  // the tower (0,0,0)-(0,0,1): four lines 0.02 from the axis, still vertical
+  for (let i = 0; i < 4; i++) {
+    const s = t.slice(i * 6, i * 6 + 6);
+    assert.ok(Math.abs(Math.hypot(s[0], s[1]) - 0.02) < 1e-9);
+    assert.ok(Math.abs(s[2]) < 1e-9 && Math.abs(s[5] - 1) < 1e-9 && Math.abs(s[0] - s[3]) < 1e-9);
+  }
+  assert.deepEqual(tubeGlyph(unit, 0), unit);
+});

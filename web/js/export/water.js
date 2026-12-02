@@ -117,6 +117,7 @@ export function waterGeoJSON(water, bbox, { name = null } = {}) {
 export function waterManifest(water, { name = null, bbox = null, shown = {}, generated = new Date().toISOString().slice(0, 10) } = {}) {
   const ws = water?.supply_catchments, sw = water?.surface_water;
   const out = { schema: 'hyperscale-landscapes/water-manifest@1', site: name, bbox: bbox ? bboxOf(bbox) : null, generated,
+    description: 'The water supply catchments (Scottish Water) and SEPA surface-water extents for this model, with where each came from and how it is drawn. The SEPA extents are modelled, not observed.',
     label_groups: Object.fromEntries(WATER_GROUPS), layers: {} };
   if (ws) out.layers.supply_catchments = {
     shown: !!shown.supply, label: 'DATA', ...ws.source, fetched: ws.fetched,

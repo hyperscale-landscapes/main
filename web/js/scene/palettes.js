@@ -136,7 +136,7 @@ PALETTES.anthropogenic = {
 // nothing else); the other keys keep the shared scene code working.
 PALETTES.pointcloud = {
   ...PALETTES.guthrie,
-  name: 'Point Cloud',
+  name: 'Ursula',
   brushwork: false,
   landBase: '#0b2a2e',
   layers: { water: '#06262b', buildings: '#0f3a40', roads: '#7fe9f5', rail: '#2a9aa6', residues: '#2a9aa6', receptors: '#2fd4d4', power: '#bff8ff' },
@@ -148,7 +148,7 @@ PALETTES.pointcloud = {
   background: 'black',
   haze: '#000000',
   overlays: { roadFill: '#7fe9f5', roadCasing: '#000000', rail: '#2a9aa6', power: '#bff8ff' },
-  captionNote: 'Point Cloud: terrain drawn as sampled points from the model heights (not LiDAR)',
+  captionNote: 'Ursula: terrain drawn as sampled points from the model heights (not LiDAR)',
   pc: {
     background: '#020406',
     fade: [0.85, 3.2],             // depth fade: fog from (camera distance x) near to far, to black
@@ -168,7 +168,7 @@ PALETTES.pointcloud = {
     lift: 0.06,                    // mm above the surface (points), filaments a little less
     // contour filaments
     contours: 22,                  // about this many levels over the relief
-    contour: '#16a3ad', contourAlpha: 0.32,
+    contour: '#2fd4d4', contourAlpha: 0.55,      // the terrain points' colour (terrainHigh); shown with Contour lines
     // vegetation
     treeLow: '#3fbf4f', treeHigh: '#7be36a', treeShare: 0.15, treePx: 1.6, treeAlpha: 0.75,
     treePointsPerTree: [3, 10], treeHeightK: 1.6,
@@ -184,8 +184,9 @@ PALETTES.pointcloud = {
     marker: '#ffd84a', markerPx: 2.6, markerStepMm: 1.6,
     // slab sides
     strata: 26, strataLine: '#2fd4d4', strataBase: '#02090b', strataAlpha: 0.75,
-    // bounding box
-    box: '#5fd0e0', boxAlpha: 0.4, boxNodePx: 6, headroom: 0.45,
+    // wind turbines: each stroke drawn as a thin tube of four lines, so they
+    // carry the same line weight as the lattice pylons (share of hub height)
+    turbineTube: 0.022,
   },
 };
 

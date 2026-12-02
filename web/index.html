@@ -112,9 +112,15 @@
         </div>
       </div>
     </details>
-    <details class="studio-wrap" id="geology-panel" hidden>
-      <summary>Geology legends</summary>
-      <div id="geology-slot"></div>
+    <details class="studio-wrap" id="legends-panel" hidden>
+      <summary>Legends</summary>
+      <div class="legend-blocks">
+        <section id="geology-legend" aria-label="Geology" hidden><div id="geology-slot"></div></section>
+        <section id="pollution-legend" aria-labelledby="pollution-legend-h" hidden>
+          <h3 id="pollution-legend-h">Pollution</h3>
+          <div id="pollution-legend-slot"></div>
+        </section>
+      </div>
     </details>
     <details class="studio-wrap" id="data-notes">
       <summary>Data notes</summary>
@@ -144,6 +150,20 @@
 
   <section class="step" id="export" aria-labelledby="export-h" hidden>
     <h2 id="export-h"><span class="num" aria-hidden="true">4</span><span data-i18n="step.export"></span></h2>
+    <h3>Images and animations</h3>
+    <div id="export-media" class="studio export-media"></div>
+    <div class="studio export-media">
+      <fieldset id="export-legend"><legend>Legend</legend></fieldset>
+      <fieldset id="export-geology" hidden><legend>Geology cross sections</legend></fieldset>
+    </div>
+
+    <h3>Digital artefacts</h3>
+    <div class="inline downloads">
+      <button type="button" id="dl-viewer">Interactive 3D viewer (HTML)</button>
+    </div>
+    <p class="hint">A single file that opens in any browser, works offline, and can be emailed. It has the same controls as this preview.</p>
+    <p id="viewer-info" class="hint" aria-live="polite"></p>
+
     <h3>3D printing</h3>
     <label class="print-colours"><span data-i18n="size.preset"></span>
       <select name="preset" id="preset" form="options"></select></label>
@@ -153,33 +173,24 @@
       <button type="button" id="dl-3mf" class="primary" data-i18n="export.3mf"></button>
       <button type="button" id="dl-stl" data-i18n="export.stl"></button>
     </div>
-    <h3>Images and animations</h3>
-    <div id="export-media" class="studio export-media"></div>
-    <h3>Legend and geology</h3>
-    <div class="studio export-media">
-      <fieldset id="export-legend"><legend>Legend</legend></fieldset>
-      <fieldset id="export-geology" hidden><legend>Geology cross sections</legend></fieldset>
-    </div>
-    <h3>Digital artefacts</h3>
-    <div class="inline downloads">
-      <button type="button" id="dl-viewer">Interactive 3D viewer (HTML)</button>
-    </div>
-    <div id="water-downloads" class="inline downloads" hidden>
-      <button type="button" id="dl-water-geojson">Water layers (GeoJSON)</button>
-      <button type="button" id="dl-water-manifest">Water sources and methods (JSON)</button>
-    </div>
-    <div id="pollution-downloads" class="inline downloads" hidden>
-      <button type="button" id="dl-pollution-csv">Pollution releases and emissions (CSV)</button>
-      <button type="button" id="dl-pollution-manifest">Pollution sources and methods (JSON)</button>
-    </div>
-    <p id="pollution-downloads-hint" class="hint" hidden>SPRI releases reported by operators to SEPA for the sites in and around this model, and NAEI modelled emissions for each 1 km cell, with the file, date and hash each came from. The two measure different things and are listed separately. Licences still to be verified.</p>
-    <p id="water-downloads-hint" class="hint" hidden>The water supply catchments (Scottish Water) and SEPA surface-water extents for this model, with where each came from and how it is drawn. The SEPA extents are modelled, not observed.</p>
-    <p class="hint">A single file that opens in any browser, works offline, and can be emailed. It has the same controls as this preview.</p>
-    <p id="viewer-info" class="hint" aria-live="polite"></p>
     <p class="hint" data-i18n="export.3mf.help"></p>
     <p class="note" data-i18n="export.lowres"></p>
     <p id="pauses" class="hint"></p>
     <p><a href="https://github.com/jamiejcross/hyperscale-landscapes/tree/main/docs" data-i18n="export.newprint"></a></p>
+
+    <h3 id="data-h" hidden>Data</h3>
+    <div id="data-downloads" class="inline downloads" hidden>
+      <span id="water-downloads" class="inline" hidden>
+        <button type="button" id="dl-water-geojson">Water layers (GeoJSON)</button>
+        <button type="button" id="dl-water-manifest">Water sources and methods (JSON)</button>
+      </span>
+      <span id="pollution-downloads" class="inline" hidden>
+        <button type="button" id="dl-pollution-csv">Pollution releases and emissions (CSV)</button>
+        <button type="button" id="dl-pollution-manifest">Pollution sources and methods (JSON)</button>
+      </span>
+      <span id="geology-downloads" class="inline" hidden></span>
+    </div>
+    <p id="data-hint" class="hint" hidden>Each file lists where its data came from (file, date and hash) and how it is drawn.</p>
   </section>
 </main>
 

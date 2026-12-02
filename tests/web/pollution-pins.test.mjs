@@ -111,3 +111,16 @@ test('URL state round-trips the selection', () => {
   assert.deepEqual(parseView('?spri=%7EAir%7EMethane').spri, { on: true, medium: 'Air', pollutant: 'Methane' });
   assert.equal(viewSearch('?spri=1', { spri: null }), '');
 });
+
+test('the pin legend follows the pins: a linear count, or kg on a log scale', async () => {
+  const { pinLegend, pinHeight, PIN, ALL } = await import('../../web/js/scene/pollution-pins-math.js');
+  const c = pinLegend({ pollutant: ALL });
+  assert.deepEqual(c.ticks.map(t => t.label), ['1', '10', '20', '30', '40 or more']);
+  assert.equal(c.ticks.at(-1).h, PIN.hMax);
+  const k = pinLegend({ pollutant: 'Ammonia' });
+  assert.equal(k.ticks[1].label, '1 t');
+  assert.equal(k.ticks[1].h, pinHeight(1000, 'kg'));
+  assert.equal(k.ticks.at(-1).label, '10 million t');
+  assert.equal(k.ticks.at(-1).h, PIN.hMax);
+  assert.match(k.title, /Ammonia/);
+});

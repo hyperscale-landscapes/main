@@ -223,8 +223,9 @@ footer.site .logos > img { width: 100%; max-width: 14rem; height: auto; }
 .pin-card-note { color: var(--grey); border-top: 1px solid var(--faint, #ddd); padding-top: .3rem; }
 .pin-card-close { position: absolute; top: .2rem; right: .35rem; border: 0; background: none; font: 18px/1 Inter, sans-serif; cursor: pointer; color: var(--ink); }
 .pin-card .spark svg { display: block; }
-.spri-controls { display: grid; grid-template-columns: auto 1fr; gap: .25rem .5rem; margin: .3rem 0 .2rem 1.6rem; font-size: .85em; align-items: center; }
-.spri-controls select { font: inherit; max-width: 100%; }
+.spri-controls { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .25rem .5rem; margin: .3rem 0 .2rem 1.6rem; font-size: .85em; align-items: center; max-width: 20rem; }
+/* the pickers keep to the row's column: long pollutant names are cut, not widened */
+.spri-controls select { font: inherit; width: 100%; min-width: 0; text-overflow: ellipsis; }
 .spri-controls .spri-media { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .2rem .6rem; }
 .spri-controls .dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; border: 1px solid var(--ink); margin-right: .25rem; vertical-align: -1px; }
 .spri-controls .spri-scale { grid-column: 1 / -1; color: var(--grey); }
@@ -232,3 +233,26 @@ footer.site .logos > img { width: 100%; max-width: 14rem; height: auto; }
 /* The 3D view takes the arrow keys once focused: show where focus is. */
 .view canvas:focus { outline: none; }
 .view canvas:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* Layer groups (Land and water, Energy, ...): a small heading row before each group */
+#layer-list > li.layer-group { border-bottom: 0; margin: .9rem 0 .15rem; padding-bottom: 0; break-after: avoid; break-inside: avoid; }
+#layer-list > li.layer-group:first-child { margin-top: 0; }
+#layer-list > li.grp-cont { break-after: avoid; }
+#layer-list > li.layer-group h4 { margin: 0; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--grey); }
+/* the scale bar's row among the style options, after Mist */
+.scale-row .why { font-size: .85rem; color: var(--grey); margin-left: 1.6rem; }
+.scale-row .why p { margin: .3rem 0; }
+/* Legends panel: geology and pollution side by side where there is room */
+.legend-blocks { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; margin-top: .5rem; }
+.legend-blocks > section { flex: 1 1 18rem; min-width: 0; }
+.legend-blocks h3 { margin: 0 0 .4rem; }
+.pol-legend { font-size: .85rem; }
+.pol-legend + .pol-legend { margin-top: 1rem; }
+.pol-legend h4 { margin: 0 0 .25rem; font-size: .95rem; }
+.pol-legend .leg-unit { color: var(--grey); margin-bottom: .3rem; }
+.pol-legend .leg-row { display: flex; align-items: center; gap: .45rem; margin: .15rem 0; }
+.pol-legend .leg-key { flex: 0 0 auto; width: 1.4rem; display: inline-flex; justify-content: center; }
+.pol-legend .sq { display: inline-block; width: 1.1rem; height: .8rem; border: 1px solid rgba(34,29,24,.35); }
+.pol-legend .dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; border: 1px solid var(--ink); }
+.pol-legend svg.pin-scale { display: block; max-width: 100%; height: auto; margin: .2rem 0 .3rem; }
+.pol-legend .leg-note { color: var(--grey); margin: .35rem 0 0; }

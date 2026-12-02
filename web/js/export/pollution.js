@@ -17,6 +17,7 @@ export function pollutionManifest(pollution, { name = null, bbox = null, shown =
   generated = new Date().toISOString().slice(0, 10) } = {}) {
   const sp = pollution?.spri, na = pollution?.naei;
   const out = { schema: 'hyperscale-landscapes/pollution-manifest@1', site: name, bbox: bboxOf(bbox), generated,
+    description: 'SPRI releases reported by operators to SEPA for the sites in and around this model, and NAEI modelled emissions for each 1 km cell, with the file, date and hash each came from. The two measure different things and are listed separately. Licences still to be verified.',
     label_groups: Object.fromEntries(POLLUTION_GROUPS),
     note: 'SPRI releases are REPORTED by operators; NAEI cells are MODELLED estimates. They measure different things and are never combined.',
     layers: {} };

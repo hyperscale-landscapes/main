@@ -4,19 +4,19 @@
 // bundle's props); nothing is fetched and nothing is printed.
 //
 //   terrain returns  points sampled from the heights, bright on slopes and ridges
-//   filaments        contour lines on the surface
+//   filaments        contour lines on the surface (with the Contour lines option)
 //   vegetation       green point clusters at the real trees (bundle props)
 //   corridor         power lines, roads and rail as glowing lines (additive),
 //                    with a soft sprite halo (no post-processing pass);
 //                    pylons, poles and turbines as wireframe glyphs
 //   markers          warm points along the site's application boundary
-//   box              a wireframe box with headroom, square nodes at the corners
+//   (no bounding box: JC, 2 Dec 2026)
 //   strata           the slab walls' material (strataMaterial; used by scene.js)
 //
 // All colours, sizes and budgets come from PALETTES.pointcloud.pc (cfg).
 import * as THREE from 'three';
 import { samplePoints, lodCount, niceStep, contourSegments, drapeLine, pointsAlong, latticeTower, poleGlyph, turbineGlyph,
-  placeGlyph, boxEdges, treePoints, hexRGB } from './pointcloud-math.js';
+  placeGlyph, tubeGlyph, treePoints, hexRGB } from './pointcloud-math.js';
 import { spanPoints, clipSegment, yawForBearing } from './props-math.js';
 
 const POINT_VS = `
@@ -137,7 +137,7 @@ export function createPointCloud({ grid, heights, zAt, waterAt = null, vectors =
   for (const tb of props?.turbines || []) {
     const x = tb.x * mmPerM, y = tb.y * mmPerM; if (!onPlate(x, y)) continue;
     const hub = tb.hub_height * mmPerM;
-    glyphs.turbines.push(...placeGlyph(turbineGlyph(tb.rotor_diameter / 2 / tb.hub_height), { x, y, z0: zAt(x, y), h: hub, yaw: yawForBearing(tb.bearing ?? 0) }));
+    glyphs.turbines.push(...placeGlyph(tubeGlyph(turbineGlyph(tb.rotor_diameter / 2 / tb.hub_height), cfg.turbineTube), { x, y, z0: zAt(x, y), h: hub, yaw: yawForBearing(tb.bearing ?? 0) }));
   }
   if (glyphs.pylons.length) add('pylons', new THREE.LineSegments(segGeo(glyphs.pylons), glow(cfg.glyph, cfg.glyphAlpha)), 6);
   if (glyphs.turbines.length) add('turbines', new THREE.LineSegments(segGeo(glyphs.turbines), glow(cfg.glyph, cfg.glyphAlpha)), 6);
@@ -147,12 +147,6 @@ export function createPointCloud({ grid, heights, zAt, waterAt = null, vectors =
     const e = new THREE.EdgesGeometry(buildings, 25);
     add('buildingEdges', new THREE.LineSegments(e, glow(cfg.buildingEdge, cfg.buildingEdgeAlpha)), 4);
   }
-
-  // the bounding box, with headroom, and square nodes at the corners
-  const boxTop = zTop * (1 + cfg.headroom);
-  const B = boxEdges(Wmm, Hmm, boxTop);
-  add('box', new THREE.LineSegments(segGeo(B.segments), new THREE.LineBasicMaterial({ color: cfg.box, transparent: true, opacity: cfg.boxAlpha, depthWrite: false, fog: false })), 7);
-  add('boxNodes', new THREE.Points(segGeo(B.corners), new THREE.PointsMaterial({ color: cfg.box, size: cfg.boxNodePx, sizeAttenuation: false, transparent: true, opacity: Math.min(1, cfg.boxAlpha * 2), depthWrite: false, fog: false })), 7);
 
   // site markers: warm points along the application boundary (setBoundary)
   let markers = null;
@@ -168,12 +162,12 @@ export function createPointCloud({ grid, heights, zAt, waterAt = null, vectors =
     if (pts.length) markers = add('markers', flatPoints(pts, cfg.marker, cfg.markerPx, 1, {}), 8);
   }
 
-  // What is shown (the layer rows): terrain, trees, roads, rail, transmission, generation, buildings.
+  // What is shown (the layer rows): terrain, trees, roads, rail, transmission, generation, buildings; contours (the option).
   let show = {};
   function setShown(s) {
     show = s;
     const v = (k, on) => { if (parts[k]) parts[k].visible = on; };
-    v('terrain', s.terrain !== false); v('contours', s.terrain !== false);
+    v('terrain', s.terrain !== false); v('contours', s.terrain !== false && !!s.contours);
     v('trees', s.trees !== false);
     v('roadsMajor', s.roads !== false); v('roadsMinor', s.roads !== false); v('rail', s.rail !== false);
     v('wires', s.transmission !== false); v('pylons', s.transmission !== false && s.pylons !== false);

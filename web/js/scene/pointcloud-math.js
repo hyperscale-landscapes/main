@@ -147,6 +147,27 @@ export function turbineGlyph(R) {
   for (let b = 0; b < 3; b++) { const a = Math.PI / 2 + b * 2 * Math.PI / 3; s.push(0, -0.03, 1, Math.cos(a) * R, -0.03, 1 + Math.sin(a) * R); }
   return s;
 }
+// A glyph's strokes as thin tubes: each segment becomes four parallel lines
+// round it at radius r (glyph units), on two axes square to the segment. Lines
+// are one pixel wide in WebGL, so this is how a turbine gets the weight the
+// lattice pylons have from their legs and bracing.
+export function tubeGlyph(unit, r) {
+  if (!(r > 0)) return unit;
+  const out = [];
+  for (let k = 0; k < unit.length; k += 6) {
+    const a = unit.slice(k, k + 3), b = unit.slice(k + 3, k + 6);
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d) || 1;
+    const u = d.map(v => v / L);
+    const ref = Math.abs(u[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    const cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+    const n1 = cross(u, ref), l1 = Math.hypot(...n1), m1 = n1.map(v => v / l1), m2 = cross(u, m1);
+    for (const [s, n] of [[1, m1], [-1, m1], [1, m2], [-1, m2]]) {
+      const o = n.map(v => v * s * r);
+      out.push(a[0] + o[0], a[1] + o[1], a[2] + o[2], b[0] + o[0], b[1] + o[1], b[2] + o[2]);
+    }
+  }
+  return out;
+}
 // Place a unit glyph: scale h, turn by yaw (radians about z), move to (x, y, z0).
 export function placeGlyph(unit, { x, y, z0, h, yaw = 0 }) {
   const c = Math.cos(yaw), s = Math.sin(yaw), out = new Array(unit.length);

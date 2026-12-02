@@ -4,7 +4,7 @@
 // from the site bundle and all screen only.
 import { EVIDENCE } from './palettes.js';
 import { SW_COLOURS, legendRows } from './surface-water-math.js';
-import { ALL, MEDIUM_COLOURS, mediaOptions, pollutantOptions, scaleNote } from './pollution-pins-math.js';
+import { ALL, MEDIUM_COLOURS, NONE_COLOUR, PIN, mediaOptions, pinLegend, pollutantOptions, scaleNote } from './pollution-pins-math.js';
 import { RAMP, legendRows as emissionLegend, unitLabel } from './emissions-drape-math.js';
 
 // Strings the extras use (keys of data/i18n); the offline viewer carries them resolved.
@@ -28,7 +28,7 @@ export function wireWhy(root) {
   for (const b of root.querySelectorAll('.why-btn')) {
     b.onclick = e => {
       e.preventDefault(); e.stopPropagation();          // do not toggle the row's checkbox
-      const box = b.closest('li')?.querySelector('.why'); if (!box) return;
+      const box = b.closest('li, [data-why-root]')?.querySelector('.why'); if (!box) return;
       box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden));
     };
   }
@@ -39,7 +39,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
   contextSlot = null, contextView = null, onContextView = () => {}, labels = false, onLabels = () => {},
   water = null, waterLayers = null, supplyOn = false, runoffOn = false, runoffOpacity = null, onWater = () => {},
   pollution = null, pollutionLayers = null, spriOn = false, spriSelection = null, spriLabels = true, onPollution = () => {},
-  naeiOn = false, naeiView = null, naeiBreaks = null }) {
+  naeiOn = false, naeiView = null, naeiBreaks = null, legendSlot = null, onLegend = () => {} }) {
   treeSlot?.querySelector('[data-tree-factor]')?.parentElement.remove();   // a rebuild: drop the last model's slider
   const pc = scene.setProps(props, { grid, heights, zExag, seed });
   // Turbines, pylons and lines have no rows of their own: the electricity
@@ -138,6 +138,13 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
   // and medium picker and a labels toggle. Every site with a pollution section
   // has the row, so a site with no SPRI site near it can say so in the caption.
   ul.querySelector('[data-pollution="spri"]')?.closest('li').remove();
+  // Their legends go to the Legends panel (legendSlot) where there is one, else under the controls.
+  legendSlot?.querySelectorAll('[data-legend-part]').forEach(e => e.remove());
+  const legendPart = key => {
+    if (!legendSlot) return null;
+    const el = document.createElement('div'); el.className = 'pol-legend'; el.dataset.legendPart = key; el.hidden = true;
+    legendSlot.append(el); return el;
+  };
   const sp = pollution?.spri, spL = (pollutionLayers || []).find(l => l.id === 'spri');
   let spri = null;
   if (sp && spL) {
@@ -150,8 +157,8 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
         <label for="spri-year">Year</label><select id="spri-year" data-spri-year>${spri.years.map(y => `<option value="${y}">${y}</option>`).join('')}</select>
         <label for="spri-pollutant">Pollutant</label><select id="spri-pollutant" data-spri-pollutant></select>
         <div class="spri-media" role="radiogroup" aria-label="Medium" data-spri-media></div>
-        <label class="check" style="grid-column:1/-1"><input type="checkbox"${spriLabels ? ' checked' : ''} data-spri-labels>Pin labels</label>
-        <div class="spri-scale" data-spri-scale></div></div>` : ''}
+        <label class="check" style="grid-column:1/-1"><input type="checkbox"${spriLabels ? ' checked' : ''} data-spri-labels>Pollutant labels</label>
+        ${legendSlot ? '' : '<div class="spri-scale" data-spri-scale></div>'}</div>` : ''}
       ${whyBox(`<p>${spL.why}</p>`)}`;
     ul.append(li);
     li.dataset.sites = String(n); li.dataset.regulated = String(spri?.regulated ?? 0);
@@ -159,7 +166,9 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     if ((sp.sites || []).some(s => s.location?.label === 'ASSUMED')) li.dataset.assumedPositions = '1';
     li.dataset.join = `Permit numbers: ${sp.join?.method || 'joined by name'} (within ${sp.join?.radius_m ?? 500} m).`;
     const box = li.querySelector('[data-pollution]'), ctl = li.querySelector('[data-spri-controls]');
-    box.onchange = e => { scene.showPollutionPins(e.target.checked); if (ctl) ctl.hidden = !e.target.checked; onPollution(); onChange(); };
+    const pinLeg = spri ? legendPart('spri') : null;
+    if (pinLeg) pinLeg.hidden = !spriOn;
+    box.onchange = e => { scene.showPollutionPins(e.target.checked); if (ctl) ctl.hidden = !e.target.checked; if (pinLeg) { pinLeg.hidden = !e.target.checked; syncLegend(); } onPollution(); onChange(); };
     if (spri && ctl) {
       const yEl = ctl.querySelector('[data-spri-year]'), pEl = ctl.querySelector('[data-spri-pollutant]'), mEl = ctl.querySelector('[data-spri-media]');
       let sel = { ...spri.selection };
@@ -173,7 +182,8 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
         if (sel.pollutant !== ALL && !opts.some(o => o.pollutant === sel.pollutant)) sel.pollutant = ALL;
         pEl.innerHTML = `<option value="${ALL}">All pollutants (number reported)</option>` + opts.map(o => `<option value="${o.pollutant.replace(/"/g, '&quot;')}">${o.pollutant} (${o.sites} site${o.sites === 1 ? '' : 's'})</option>`).join('');
         pEl.value = sel.pollutant;
-        ctl.querySelector('[data-spri-scale]').textContent = scaleNote(sel);
+        if (pinLeg) pinLeg.innerHTML = pinLegendHTML(sel, { colours, media: mediaOptions(sp, sel.year).filter(m => sel.medium === ALL || m === sel.medium), li });
+        else ctl.querySelector('[data-spri-scale]').textContent = scaleNote(sel);
         li.dataset.media = JSON.stringify(mediaOptions(sp, sel.year).filter(m => sel.medium === ALL || m === sel.medium));
         li.dataset.sel = `SPRI ${sel.year}, ${sel.pollutant === ALL ? 'all pollutants' : sel.pollutant}${sel.medium === ALL ? '' : ` to ${sel.medium.toLowerCase()}`}: ${sp.sites.length} sites (${sp.counts?.in_bbox ?? 0} on the model).`;
         li.dataset.assumed = `${scaleNote(sel)} Buffer: ${+(sp.buffer_m / 1000).toFixed(1)} km beyond the model edge; sites beyond the model are drawn at the edge on the bearing to the site.`;
@@ -206,17 +216,22 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
             <label class="check"><input type="radio" name="naei-mode" value="sites"${naei.mode === 'sites' ? ' checked' : ''}>Classes across all sites</label>
             <label class="check"><input type="radio" name="naei-mode" value="site"${naei.mode === 'site' ? ' checked' : ''}>This site only</label></div>
           <label class="range" style="grid-column:1/-1">${naL.opacity_label || 'Opacity'}<input type="range" min="0.2" max="1" step="0.05" value="${op}" data-naei-opacity><output>${Math.round(op * 100)}%</output></label>
-          <div class="spri-scale" data-naei-legend style="grid-column:1/-1"></div></div>
+          ${legendSlot ? '' : '<div class="spri-scale" data-naei-legend style="grid-column:1/-1"></div>'}</div>
         ${whyBox(`<p>${naL.why}</p>`)}`;
       ul.append(li);
       const box = li.querySelector('[data-pollution="naei"]'), ctl = li.querySelector('[data-naei-controls]');
-      const pEl = ctl.querySelector('[data-naei-pollutant]'), legEl = ctl.querySelector('[data-naei-legend]');
+      const pEl = ctl.querySelector('[data-naei-pollutant]'), legEl = legendPart('naei') || ctl.querySelector('[data-naei-legend]');
+      if (legendSlot) legEl.hidden = !naeiOn;
       const runoffBox = ul.querySelector('[data-water="runoff"]');
       const legend = cur => {
         const p = cur.pollutant;
-        legEl.innerHTML = `<div>${unitLabel(p)}</div>` + emissionLegend(cur.breaks, p.unit).map(r => `<div><span class="dot" style="border-radius:0;background:${r.colour}"></span>${r.text}</div>`).join('')
-          + `<div>Class breaks: quantiles ${cur.mode === 'site' ? 'of this model\'s cells' : 'across all curated sites'} (ASSUMED). ${na.caveat}</div>`
-          + (/^co2$/.test(cur.code) && p.unit_note ? `<div>${p.unit_note}</div>` : '');
+        const breaksNote = `Class breaks: quantiles ${cur.mode === 'site' ? 'of this model\'s cells' : 'across all curated sites'} (ASSUMED). ${na.caveat}`;
+        legEl.innerHTML = legendSlot
+          ? `<h4>Modelled emissions (NAEI, 1 km): ${p.pollutant}, ${p.year}</h4><div class="leg-unit">${unitLabel(p)}</div>`
+            + emissionLegend(cur.breaks, p.unit).map(r => `<div class="leg-row"><span class="leg-key"><span class="sq" style="background:${r.colour}"></span></span>${r.text}</div>`).join('')
+            + `<p class="leg-note">One square per 1 km NAEI grid cell. ${breaksNote}</p>` + (/^co2$/.test(cur.code) && p.unit_note ? `<p class="leg-note">${p.unit_note}</p>` : '')
+          : `<div>${unitLabel(p)}</div>` + emissionLegend(cur.breaks, p.unit).map(r => `<div><span class="dot" style="border-radius:0;background:${r.colour}"></span>${r.text}</div>`).join('')
+            + `<div>${breaksNote}</div>` + (/^co2$/.test(cur.code) && p.unit_note ? `<div>${p.unit_note}</div>` : '');
         li.dataset.legend = JSON.stringify(emissionLegend(cur.breaks, p.unit).map(r => ({ colour: r.colour, text: `${r.text} (MODELLED)` })));
         li.dataset.unit = `${p.pollutant}, ${unitLabel(p)}: one square per 1 km NAEI grid cell.`; li.dataset.caveat = na.caveat;
         li.dataset.assumed = `NAEI colour classes: quantiles ${cur.mode === 'site' ? 'of this model\'s cells' : 'across all curated sites'}; ramp and opacity.`;
@@ -230,13 +245,26 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
       o.onchange = () => onPollution();
       box.onchange = e => {
         scene.showEmissions(e.target.checked); ctl.hidden = !e.target.checked;
+        if (legendSlot) { legEl.hidden = !e.target.checked; syncLegend(); }
         if (e.target.checked && runoffBox?.checked) { runoffBox.checked = false; onWater(waterValue()); }
         onPollution(); onChange();
       };
-      runoffBox?.addEventListener('change', e => { if (e.target.checked && box.checked) { box.checked = false; ctl.hidden = true; scene.showSurfaceWater(true); onPollution(); } });
+      runoffBox?.addEventListener('change', e => { if (e.target.checked && box.checked) { box.checked = false; ctl.hidden = true; if (legendSlot) { legEl.hidden = true; syncLegend(); } scene.showSurfaceWater(true); onPollution(); } });
       if (naeiOn && runoffBox?.checked) runoffBox.checked = false;
     }
   }
+  // The legend slot: hidden with no pollution layers; a note while none of them is on.
+  function syncLegend() {
+    if (!legendSlot) return;
+    const parts = [...legendSlot.querySelectorAll('[data-legend-part]')];
+    let empty = legendSlot.querySelector('[data-legend-empty]');
+    if (!empty) { empty = document.createElement('p'); empty.className = 'hint'; empty.dataset.legendEmpty = ''; legendSlot.prepend(empty); }
+    empty.textContent = 'Turn on Reported industrial releases (SPRI) or Modelled emissions (NAEI) in Layers to see their legends here.';
+    empty.hidden = parts.some(p => !p.hidden);
+    legendSlot.hidden = !parts.length;
+    onLegend(!legendSlot.hidden);
+  }
+  syncLegend();
   // Context views (never printed): one at a time, all three options visible.
   //   Terrain: the land, routes, water, buildings and names round the model;
   //   Electricity Grid: pylons, poles and lines only, the model's edge giving way to the background;
@@ -295,14 +323,80 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
 }
 
 // The scale bar's row in the layer list (on by default; screen only, as the bar).
-export function mountScaleRow(ul, scene, { text }) {
-  ul.querySelector('[data-scalebar]')?.closest('li').remove();
-  const li = document.createElement('li');
+// after: an element to put it after instead (the web app: the Mist option).
+export function mountScaleRow(ul, scene, { text, after = null }) {
+  (after?.parentElement || ul)?.querySelector('[data-scalebar]')?.closest('li, [data-why-root]').remove();
+  const li = document.createElement(after ? 'div' : 'li');
+  if (after) { li.className = 'scale-row'; li.dataset.whyRoot = ''; }
   li.innerHTML = `<label class="check"><input type="checkbox"${scene.scaleBarOn === false ? '' : ' checked'} data-scalebar>${text('layer.scale')}${whyButton(text('preview.why'))}</label>
     ${whyBox(`<p>${text('layer.scale.why')}</p>`)}`;
-  ul.append(li);
+  if (after) after.after(li); else ul.append(li);
   li.querySelector('[data-scalebar]').onchange = e => scene.showScaleBar(e.target.checked);
   wireWhy(li);
   return li;
 }
 
+
+// The pin legend (Legends panel): sample pins at their heights, the head
+// colours by medium, and the marks this model's pins use.
+function pinLegendHTML(sel, { colours, media, li }) {
+  const L = pinLegend(sel), k = 2, pad = 10, gap = 58, base = PIN.hMax * k + 14, w = pad * 2 + gap * (L.ticks.length - 1) + 40;
+  const pins = L.ticks.map((t, i) => {
+    const x = pad + 20 + i * gap, top = base - t.h * k;
+    return `<line x1="${x}" y1="${base}" x2="${x}" y2="${top}" stroke="currentColor" stroke-width="1.5"/>`
+      + `<circle cx="${x}" cy="${top}" r="5" fill="${NONE_COLOUR}" stroke="currentColor" stroke-width="1"/>`
+      + `<text x="${x}" y="${base + 14}" text-anchor="middle" font-size="11" fill="currentColor">${t.label}</text>`;
+  }).join('');
+  const svg = `<svg class="pin-scale" width="${w}" height="${base + 20}" viewBox="0 0 ${w} ${base + 20}" role="img" aria-label="${L.title}: ${L.ticks.map(t => t.label).join(', ')}">`
+    + `<line x1="${pad}" y1="${base}" x2="${w - pad}" y2="${base}" stroke="currentColor" stroke-opacity=".35"/>${pins}</svg>`;
+  const row = (key, text) => `<div class="leg-row"><span class="leg-key">${key}</span>${text}</div>`;
+  const dot = c => `<span class="dot" style="background:${c}"></span>`;
+  const pinMark = ({ fill = NONE_COLOUR, stroke = 'currentColor', dash = '' } = {}) =>
+    `<svg width="14" height="22" viewBox="0 0 14 22" aria-hidden="true"><line x1="7" y1="21" x2="7" y2="7" stroke="${stroke}" stroke-width="1.5"${dash ? ` stroke-dasharray="${dash}"` : ''}/><circle cx="7" cy="5" r="4" fill="${fill}" stroke="${stroke}"/></svg>`;
+  return `<h4>Reported industrial releases (SPRI), ${sel.year}</h4>`
+    + `<div class="leg-unit">${L.title}</div>${svg}<p class="leg-note">${L.scale}</p>`
+    + `<div class="leg-unit" style="margin-top:.5rem">Head colour: where the release went</div>`
+    + media.map(m => row(dot(colours[m]), m)).join('')
+    + row(dot(NONE_COLOUR), 'Nothing above threshold for this selection')
+    + (+li.dataset.regulated > 0 ? row(pinMark({ fill: 'transparent', stroke: '#9a948a' }), 'Permitted industrial site with no SPRI return (pale, hollow)') : '')
+    + (li.dataset.assumedPositions ? row(pinMark({ dash: '2 2' }), 'Dashed stem: location ASSUMED') : '')
+    + (li.dataset.edge ? row(pinMark(), 'Pin on the model edge: a site beyond the model, on the bearing to it') : '');
+}
+
+// Layer groups (JC, 2 Dec 2026): the rows of the layer list sorted under six
+// headings. The rows stay direct children of the list (the legend reads them
+// there); a heading is a row with no checkbox. Rows added later (the extras,
+// the data centre rows) are sorted in as they arrive.
+export const LAYER_GROUPS = [['land', 'Land and water'], ['energy', 'Energy'], ['transport', 'Transport'],
+  ['built', 'Built Environment'], ['dc', 'Data Centres'], ['industry', 'Industry and Pollution']];
+const GROUP_OF_LAYER = { terrain: 'land', water: 'land', buildings: 'built', receptors: 'built', roads: 'transport', rail: 'transport',
+  generation: 'energy', storage: 'energy', substations: 'energy', transmission: 'energy', power: 'energy', residues: 'industry' };
+export function layerGroupOf(li) {
+  if (li.dataset.dcRow !== undefined) return 'dc';
+  const d = li.querySelector('label.check input')?.dataset || {};
+  if (d.layer) return GROUP_OF_LAYER[d.layer] || 'land';
+  if (d.prop) return d.prop === 'turbines' || d.prop === 'pylons' ? 'energy' : 'land';
+  if (d.pits !== undefined || d.pollution !== undefined || d.labels !== undefined) return 'industry';
+  return 'land';                                   // water rows, trees, anything new
+}
+export function groupLayers(ul) {
+  if (!ul) return;
+  if (ul.__regroup) { ul.__regroup(); return; }
+  let queued = false;
+  const obs = new MutationObserver(() => { if (!queued) { queued = true; queueMicrotask(() => { queued = false; regroup(); }); } });
+  function regroup() {
+    obs.disconnect();
+    ul.querySelectorAll(':scope > li.layer-group').forEach(h => h.remove());
+    const buckets = new Map(LAYER_GROUPS.map(([k]) => [k, []]));
+    for (const li of [...ul.children]) buckets.get(layerGroupOf(li)).push(li);
+    for (const [k, name] of LAYER_GROUPS) {
+      const rows = buckets.get(k); if (!rows.length) continue;
+      const h = document.createElement('li'); h.className = 'layer-group'; h.innerHTML = `<h4>${name}</h4>`;
+      rows.forEach((li, i) => li.classList.toggle('grp-cont', i < rows.length - 1));    // keep a group in one column
+      ul.append(h, ...rows);
+    }
+    obs.takeRecords(); obs.observe(ul, { childList: true });
+  }
+  ul.__regroup = regroup;
+  regroup();
+}

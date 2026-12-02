@@ -69,7 +69,7 @@
   "dc.print.none": "Only zones are recorded for this site; there are no buildings to print",
   "dc.print.note": "Proposed data-centre buildings from the planning record are included in the print files (not built).",
   "dc.outside": "Nothing in this site's planning record falls inside the model area",
-  "layer.labels": "Labels",
+  "layer.labels": "Mine labels",
   "layer.labels.why": "The name labels on the model and round it: mines and quarries, and the places in the Terrain view. Off by default. Shown on screen and in saved images; never printed.",
   "layer.scale": "Scale bar",
   "layer.scale.why": "The length of ground the bar covers across the screen at the centre of the view. It changes as you zoom and is left out of saved images.",

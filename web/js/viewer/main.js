@@ -4,7 +4,7 @@
 // scene, studio and caption code as the web app.
 import { createScene, layerSwatch } from 'hl/scene';
 import { mountStudio, geologyNote, lookNote } from 'hl/studio';
-import { mountExtras, mountScaleRow, whyButton, whyBox, wireWhy, contextViewValue } from 'hl/extras';
+import { mountExtras, mountScaleRow, groupLayers, whyButton, whyBox, wireWhy, contextViewValue } from 'hl/extras';
 import { parseView, urlWriter } from 'hl/urlstate';
 import { PALETTES } from 'hl/palettes';
 import { setGeologyText } from 'hl/export/walls';
@@ -108,7 +108,7 @@ if (heights && (propsData || subsurface || contextData || waterData || polData))
   ctxView = contextViewValue();
   studio.refreshGeology();
 }
-mountScaleRow(ul, scene, { text });
+mountScaleRow(ul, scene, { text, after: $('style-slot').querySelector('[name=mist]')?.closest('label') });
 // The proposed data centre and its application boundary, if the web app packed
 // them (screen only): layer rows after Buildings, as in the web app, with the
 // note under the layers.
@@ -117,7 +117,7 @@ if (dcData) {
   const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let at = ul.querySelector('input[data-layer="buildings"]')?.closest('li') || null;
   const row = (name, why, swatchCSS, checked) => {
-    const li = document.createElement('li');
+    const li = document.createElement('li'); li.dataset.dcRow = '';
     li.innerHTML = `<label class="check"><input type="checkbox"${checked ? ' checked' : ''}><span class="swatch" style="${swatchCSS}"></span>${esc(name)}${whyButton(D.text?.['preview.why'] ?? 'Why this matters')}</label>
       ${whyBox(`<p>${esc(why)}</p>`)}`;
     if (at) at.after(li); else ul.append(li);
@@ -138,6 +138,7 @@ if (dcData) {
   }
   if (dcData.plan && dcData.text.toggleWhy) ul.insertAdjacentElement('afterend', Object.assign(document.createElement('p'), { className: 'hint', textContent: dcData.text.why }));
 }
+groupLayers(ul);                 // Land and water, Energy, Transport, ... (as the web app)
 function refreshDcCaption() {
   const el = $('dc-caption') || $('caption').insertAdjacentElement('afterend', Object.assign(document.createElement('p'), { id: 'dc-caption', className: 'hint' }));
   el.textContent = dcData?.plan && scene.datacentreOn ? dcData.caption : '';

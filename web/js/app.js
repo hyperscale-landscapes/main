@@ -13,7 +13,7 @@ import { planDatacentre, datacentrePrintMesh } from './geom/datacentre-plan.js';
 import { captionLine as dcCaptionLine, datacentreAvailable } from './scene/datacentre-math.js';
 import { heightSampler } from './scene/props-math.js';
 import { createScene, landcoverCanvas, layerSwatch, DEFAULT_LOOK } from './scene/scene.js';
-import { mountExtras, mountScaleRow, EXTRAS_KEYS, whyButton, whyBox, wireWhy, contextViewValue } from './scene/extras.js';
+import { mountExtras, mountScaleRow, groupLayers, EXTRAS_KEYS, whyButton, whyBox, wireWhy, contextViewValue } from './scene/extras.js';
 import { legendModel, subsurfaceCounts } from './scene/subsurface-info.js';
 import { supplyCaption } from './scene/water-supply-math.js';
 import { surfaceCaption } from './scene/surface-water-math.js';
@@ -277,7 +277,7 @@ function showPreview() {
       printColours: printColourMap, fontCSS: fontFaceCSS, layerList: () => $('layer-list'),
       alt: () => draftAlt({ name: state.name, report: state.model.model.report, exaggeration: exaggerationText(), surface: SURFACES[state.surface].label.toLowerCase() }),
       onChange: () => { refreshCaption(); writeUrl(); paintSwatches(); },
-      onGeology: on => { $('geology-panel').hidden = $('export-geology').hidden = !on; },
+      onGeology: on => { $('geology-legend').hidden = $('export-geology').hidden = $('geology-downloads').hidden = !on; showLegends(); showDataDownloads(); },
     });
     scene.controls.addEventListener('change', writeUrl);
     // Background sits under Surface; the image and animation controls go to
@@ -292,6 +292,11 @@ function showPreview() {
     $('geology-slot').append(studio.part('geoPanel'));
     $('export-legend').append(studio.part('keyExport'));
     $('export-geology').append(studio.part('geoExport'));
+    // the geology sources JSON goes with the other data files (step 4, Data)
+    const geoJson = studio.part('geoExport').querySelector('[name=geoManifest]');
+    geoJson.textContent = 'Geology sources and data notes (JSON)';
+    $('geology-downloads').append(geoJson);
+    groupLayers($('layer-list'));            // Land and water, Energy, Transport, ...
   }
   // Every new model starts on the land-cover surface in the Guthrie look.
   state.surface = 'landcover'; $('surface').value = 'landcover'; $('surface-note').textContent = '';
@@ -322,9 +327,10 @@ function showPreview() {
     supplyOn: (pendingView?.water ?? waterView()).split(',').includes('supply'),
     runoffOn: (pendingView?.water ?? waterView()).split(',').includes('runoff'), runoffOpacity: scene.runoffOpacity, onWater: () => writeUrl(),
     pollution: state.bundle?.pollution || null, pollutionLayers: state.layers.pollution?.sublayers || null,
-    ...spriStart(), ...naeiStart(), naeiBreaks: state.naeiBreaks, onPollution: () => writeUrl() });
+    ...spriStart(), ...naeiStart(), naeiBreaks: state.naeiBreaks, onPollution: () => writeUrl(),
+    legendSlot: $('pollution-legend-slot'), onLegend: on => { $('pollution-legend').hidden = !on; showLegends(); } });
   state.ctxView = contextViewValue();
-  mountScaleRow(ul, scene, { text: t });
+  mountScaleRow(ul, scene, { text: t, after: $('style-slot').querySelector('[name=mist]')?.closest('label') });
   showWaterDownloads();
   showPollutionDownloads();
   mountDatacentre(model, opts);
@@ -603,12 +609,21 @@ $('dl-pollution-manifest').onclick = () => {
   save(new Blob([JSON.stringify(m, null, 2)], { type: 'application/json' }), `${slug()}-pollution-manifest.json`);
 };
 function showPollutionDownloads() {
-  const has = !!state.bundle?.pollution;
-  $('pollution-downloads').hidden = $('pollution-downloads-hint').hidden = !has;
+  $('pollution-downloads').hidden = !state.bundle?.pollution;
+  showDataDownloads();
 }
 function showWaterDownloads() {
-  const has = !!(state.bundle?.water?.supply_catchments || state.bundle?.water?.surface_water);
-  $('water-downloads').hidden = $('water-downloads-hint').hidden = !has;
+  $('water-downloads').hidden = !(state.bundle?.water?.supply_catchments || state.bundle?.water?.surface_water);
+  showDataDownloads();
+}
+// Step 4, Data: the JSON, GeoJSON and CSV files, shown when the site has any.
+function showDataDownloads() {
+  const any = ['water-downloads', 'pollution-downloads', 'geology-downloads'].some(id => !$(id).hidden);
+  $('data-h').hidden = $('data-downloads').hidden = $('data-hint').hidden = !any;
+}
+// Legends (step 3): geology and pollution; the panel shows when either has something.
+function showLegends() {
+  $('legends-panel').hidden = $('geology-legend').hidden && $('pollution-legend').hidden;
 }
 // ---------------- Cross-section ----------------
 $('section-draw').onclick = () => {

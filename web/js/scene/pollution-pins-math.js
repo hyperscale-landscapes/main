@@ -175,6 +175,21 @@ export function scaleNote(sel, P = PIN) {
     : `Pin height: log scale, log10(kg + 1) from 1 kg to 10 million t (ASSUMED).`;
 }
 
+// The pin-height legend (Legends panel): a title, the scale in words, and
+// sample pins with their heights in print mm, from the same pinHeight as the
+// pins. "All pollutants": a count, linear, capped; one pollutant: kg, log.
+export function pinLegend(sel, P = PIN) {
+  const count = sel.pollutant === ALL;
+  const ticks = count
+    ? [[1, '1'], [10, '10'], [20, '20'], [30, '30'], [P.countCap, `${P.countCap} or more`]]
+    : [[1, '1 kg'], [1e3, '1 t'], [1e6, '1,000 t'], [1e9, '1 million t'], [10 ** P.decades, `${10 ** (P.decades - 3) / 1e6} million t`]];
+  return {
+    title: count ? 'Pin height: number of pollutants reported above threshold' : `Pin height: ${sel.pollutant} released in the year`,
+    scale: count ? `Linear; ${P.countCap} or more at full height (ASSUMED).` : `Log scale, log10(kg + 1): 1 kg near the base, ${10 ** (P.decades - 3) / 1e6} million t or more at full height (ASSUMED).`,
+    ticks: ticks.map(([value, label]) => ({ value, label, h: pinHeight(value, count ? 'count' : 'kg', P) })),
+  };
+}
+
 // Regulated industrial sites with no SPRI return, inside the model only (the
 // ones in the buffer are counted, not drawn).
 export const regulatedOnModel = sec => (sec?.regulated_no_spri || []).filter(p => p.in_bbox);

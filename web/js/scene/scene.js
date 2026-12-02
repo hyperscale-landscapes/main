@@ -46,7 +46,7 @@ export const LANDCOVER_COLOURS = {
   'natural:bare_rock': '#B3ADA4', 'natural:scree': '#B3ADA4',
 };
 const LAND_BASE = '#BDB08E';                // land-cover canvas ground (redrawn in each look's palette)
-export const LOOKS = { guthrie: 'Guthrie', field: 'Field', anthropogenic: 'Anthropogenic', pointcloud: 'Point Cloud' };
+export const LOOKS = { guthrie: 'Guthrie', field: 'Field', anthropogenic: 'Anthropogenic', pointcloud: 'Ursula' };   // the id stays 'pointcloud' (links); its name is Ursula (JC, 2 Dec 2026)
 export const DEFAULT_LOOK = 'guthrie';
 // What each look does beyond its palette. Anthropogenic: a smoothed screen
 // terrain, one painted cartographic drape on an unlit surface, no screen-space
@@ -459,7 +459,7 @@ export function createScene(container) {
     }
     return waterCache.contours;
   }
-  function setContours(on) { view.contours = !!on; for (const look of Object.keys(drapes)) paintDrape(look); }
+  function setContours(on) { view.contours = !!on; for (const look of Object.keys(drapes)) paintDrape(look); refreshPointCloud(); }
   // The sea for painted water, in a look's water colour (from the height grid).
   function seaFor(colour) {
     if (!heightsGrid) return null;
@@ -565,7 +565,7 @@ export function createScene(container) {
     if (!pc) buildPointCloud();
     pc.group.visible = true;
     if (props) props.group.visible = false;          // wireframe glyphs and green returns stand in for the 3D props
-    pc.setShown({ ...shown, trees: propShown.trees, pylons: propShown.pylons, turbines: propShown.turbines });
+    pc.setShown({ ...shown, trees: propShown.trees, pylons: propShown.pylons, turbines: propShown.turbines, contours: view.contours });
     const key = `${boundaryOn}|${vectors?.boundary?.length || 0}`;
     if (key !== pcBoundaryKey) { pc.setBoundary(vectors?.boundary, boundaryOn); pcBoundaryKey = key; }
     // the geology walls take the strata too, their units varying spacing and tint
