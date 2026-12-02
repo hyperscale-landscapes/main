@@ -16,6 +16,9 @@ import { createScene, landcoverCanvas, layerSwatch, DEFAULT_LOOK } from './scene
 import { mountExtras, mountScaleRow, EXTRAS_KEYS, whyButton, whyBox, wireWhy, contextViewValue } from './scene/extras.js';
 import { legendModel, subsurfaceCounts } from './scene/subsurface-info.js';
 import { supplyCaption } from './scene/water-supply-math.js';
+import { surfaceCaption } from './scene/surface-water-math.js';
+// The water layers shown, for the URL ('supply', 'runoff', 'supply,runoff' or '').
+const waterView = () => [scene.supplyOn && 'supply', scene.runoffOn && 'runoff'].filter(Boolean).join(',');
 import { contourCanvas } from './scene/contours.js';
 import { SURFACES, imageryCanvas } from './data/imagery.js';
 import { mountStudio, geologyNote, lookNote } from './scene/studio.js';
@@ -45,7 +48,7 @@ const writeUrl = urlWriter(() => {
   const v = { site: state.site ? $('site-select').value || null : null };
   if (scene) {
     const a = scene.cameraAngles();
-    Object.assign(v, { style: scene.view.look, az: a.az, el: a.el, ctx: state.ctxView, labels: scene.labelsOn, dc: state.dcPlan ? !!state.dcOn : undefined, water: scene.supplyOn ? 'supply' : '' });
+    Object.assign(v, { style: scene.view.look, az: a.az, el: a.el, ctx: state.ctxView, labels: scene.labelsOn, dc: state.dcPlan ? !!state.dcOn : undefined, water: waterView() });
   }
   return v;
 });
@@ -99,7 +102,8 @@ const boundaryLegend = () => {
   const red = state.boundary && state.boundaryOn !== false && state.model?.model.vectors?.boundary ? `Red line: ${state.boundary.label}.` : null;
   const dc = dcCaption();
   const ws = supplyCaption(state.bundle?.water?.supply_catchments, scene.supplyOn);
-  return [red, dc && `Solid line: documented in the planning record; dashed line: indicative. ${dc}`, ws].filter(Boolean).join(' ') || null;
+  const sw = surfaceCaption(state.bundle?.water?.surface_water, scene.runoffOn);
+  return [red, dc && `Solid line: documented in the planning record; dashed line: indicative. ${dc}`, ws, sw].filter(Boolean).join(' ') || null;
 };
 // The proposed data centre's caption line, while it is shown.
 const dcCaption = ({ inPrint = state.dcPrint } = {}) => (state.dcOn && state.dcPlan && state.massing
@@ -282,7 +286,8 @@ function showPreview() {
     contextSlot: $('context-slot'), contextView: pendingView?.ctx ?? state.ctxView, onContextView: v => { state.ctxView = v; writeUrl(); },
     labels: pendingView?.labels ?? scene.labelsOn, onLabels: () => writeUrl(),
     water: state.bundle?.water || null, waterLayers: state.layers.water?.sublayers || null,
-    supplyOn: (pendingView?.water ?? (scene.supplyOn ? 'supply' : '')).split(',').includes('supply'), onWater: () => writeUrl() });
+    supplyOn: (pendingView?.water ?? waterView()).split(',').includes('supply'),
+    runoffOn: (pendingView?.water ?? waterView()).split(',').includes('runoff'), runoffOpacity: scene.runoffOpacity, onWater: () => writeUrl() });
   state.ctxView = contextViewValue();
   mountScaleRow(ul, scene, { text: t });
   mountDatacentre(model, opts);

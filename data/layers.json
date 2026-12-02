@@ -35,6 +35,18 @@
           "sources": [
             "scottish-water-supply-catchments"
           ]
+        },
+        {
+          "id": "surface_water",
+          "name": "Surface-water flood extent (SEPA)",
+          "print": false,
+          "label": "MODELLED",
+          "why": "SEPA's flood map models where heavy rain running over the ground, and small watercourses, could flood: shaded by how likely that is in any year (high, medium, low), with an outline for the medium likelihood under a 2070 climate scenario. These are modelled extents, not a prediction for any individual property. A large site with hard surfaces changes where this water goes. Screen only.",
+          "why_status": "draft, for JC review",
+          "opacity_label": "Opacity",
+          "sources": [
+            "sepa-flood-maps"
+          ]
         }
       ]
     },

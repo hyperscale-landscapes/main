@@ -166,6 +166,8 @@ export function paintCarto(canvas, o) {
     plan = crownPlan({ woods, rows: V.treeRows, trees: o.trees, C, mmPerM, Wmm, Hmm, seed: o.seed });
     drawCrowns(g, plan.crowns, { X, Y, pxPerM, C });
   }
+  // 4b. a screen-only layer under the water (SEPA surface-water extents), if any
+  if (o.underWater) o.underWater(g);
   // 5. water, lineless (the sea from the height data, lochs and waterways from OSM)
   if (on('water')) paintWater(g, { vectors: V, sea: o.sea, Wmm, mmPerM, colour: C.water, riverM: C.riverM, streamM: C.streamM });
   // 6. routes: crisp, cased

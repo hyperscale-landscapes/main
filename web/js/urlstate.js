@@ -1,6 +1,6 @@
 // Shareable view state in the page URL:
 //   ?site=<id>&style=guthrie|field|anthropogenic&az=<deg>&el=<deg>&ctx=landscape|energy|landscape,energy|geology&labels=1&dc=0&water=supply
-// (water: the water layers shown, off by default: supply = Scottish Water supply catchments)
+// (water: the water layers shown, off by default: supply = Scottish Water supply catchments, runoff = SEPA surface-water extents)
 // (ctx: the context view; labels=1: labels shown, off by default; dc=0: the proposed data centre hidden; it is shown by default where the planning record has it)
 // (style=mossmorran, from links made before that look was retired, opens as guthrie)
 // az and el are the CAMERA's angles as seen from the model's centre: az is
@@ -14,7 +14,7 @@ export const STYLES = ['guthrie', 'field', 'anthropogenic'];
 export const CONTEXT_VIEWS = ['landscape', 'energy', 'landscape,energy', 'geology'];
 const RETIRED = { mossmorran: 'guthrie' };
 // Water layers that can be named in ?water= (comma-separated, written in this order).
-export const WATER_LAYERS = ['supply'];
+export const WATER_LAYERS = ['supply', 'runoff'];
 export const EL_MIN = 0, EL_MAX = 90;
 const SITE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 

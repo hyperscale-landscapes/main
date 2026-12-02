@@ -3,6 +3,7 @@
 // pylons and lines), the geology walls and the pits on the surface, all
 // from the site bundle and all screen only.
 import { EVIDENCE } from './palettes.js';
+import { SW_COLOURS, legendRows } from './surface-water-math.js';
 
 // Strings the extras use (keys of data/i18n); the offline viewer carries them resolved.
 export const EXTRAS_KEYS = ['preview.why', 'context.layer', 'context.layer.why', 'energy.layer', 'energy.layer.why', 'geology.view',
@@ -34,7 +35,7 @@ export function wireWhy(root) {
 // treeSlot: where the tree-height slider goes (the studio's Model fieldset), else the Trees row.
 export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag, seed, text, onChange = () => {}, treeSlot = null, context = null, bbox = null, relief = null,
   contextSlot = null, contextView = null, onContextView = () => {}, labels = false, onLabels = () => {},
-  water = null, waterLayers = null, supplyOn = false, onWater = () => {} }) {
+  water = null, waterLayers = null, supplyOn = false, runoffOn = false, runoffOpacity = null, onWater = () => {} }) {
   treeSlot?.querySelector('[data-tree-factor]')?.parentElement.remove();   // a rebuild: drop the last model's slider
   const pc = scene.setProps(props, { grid, heights, zExag, seed });
   // Turbines, pylons and lines have no rows of their own: the electricity
@@ -96,6 +97,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
   // row is there for every site with a water section, so a site in no
   // catchment can say so in the caption.
   ul.querySelector('[data-water="supply"]')?.closest('li').remove();
+  const waterValue = () => [...ul.querySelectorAll('[data-water]:checked')].map(i => i.dataset.water).join(',');
   const ws = water?.supply_catchments, wsL = (waterLayers || []).find(l => l.id === 'supply_catchments');
   let supply = null;
   if (ws && wsL) {
@@ -105,7 +107,26 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     li.innerHTML = `<label class="check"><input type="checkbox"${supplyOn ? ' checked' : ''} data-water="supply"><span class="swatch" style="background:rgba(91,143,176,0.25);outline:2px solid ${EVIDENCE.coal};outline-offset:-2px"></span>${wsL.name} (${n || 'none here'})${whyButton(text('preview.why'))}</label>
       ${whyBox(`<p>${wsL.why}</p>`)}`;
     ul.append(li);
-    li.querySelector('[data-water]').onchange = e => { scene.showWaterSupply(e.target.checked); onWater(e.target.checked ? 'supply' : ''); onChange(); };
+    li.querySelector('[data-water]').onchange = e => { scene.showWaterSupply(e.target.checked); onWater(waterValue()); onChange(); };
+  }
+  // SEPA surface-water flood extents (MODELLED; screen only, off by default),
+  // with an opacity slider. Painted over the land, under the water lines.
+  ul.querySelector('[data-water="runoff"]')?.closest('li').remove();
+  const sw = water?.surface_water, swL = (waterLayers || []).find(l => l.id === 'surface_water');
+  let runoff = null;
+  if (sw && swL) {
+    runoff = scene.setSurfaceWater(sw, { on: !!runoffOn });
+    if (runoffOpacity != null) scene.setSurfaceWaterOpacity(runoffOpacity);
+    const op = scene.runoffOpacity ?? 0.75, li = document.createElement('li');
+    li.dataset.legend = JSON.stringify(legendRows(sw));
+    const swatch = `background:linear-gradient(90deg,${SW_COLOURS.low} 0 33%,${SW_COLOURS.medium} 33% 66%,${SW_COLOURS.high} 66%)`;
+    li.innerHTML = `<label class="check"><input type="checkbox"${runoffOn ? ' checked' : ''} data-water="runoff"><span class="swatch" style="${swatch}"></span>${swL.name}${whyButton(text('preview.why'))}</label>
+      <label class="range">${swL.opacity_label || 'Opacity'}<input type="range" min="0.2" max="1" step="0.05" value="${op}" data-runoff-opacity><output>${Math.round(op * 100)}%</output></label>
+      ${whyBox(`<p>${swL.why}</p>`)}`;
+    ul.append(li);
+    li.querySelector('[data-water]').onchange = e => { scene.showSurfaceWater(e.target.checked); onWater(waterValue()); onChange(); };
+    const r = li.querySelector('[data-runoff-opacity]');
+    r.oninput = () => { scene.setSurfaceWaterOpacity(+r.value); r.nextElementSibling.textContent = `${Math.round(r.value * 100)}%`; };
   }
   // Context views (never printed): one at a time, all three options visible.
   //   Terrain: the land, routes, water, buildings and names round the model;
@@ -161,7 +182,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     li.querySelector('[data-labels]').onchange = e => { scene.showLabels(e.target.checked); onLabels(e.target.checked); onChange(); };
   }
   wireWhy(ul);
-  return { props: pc, pits: pitCounts, context: ctx, supply, setContextView: v => setView(v) };
+  return { props: pc, pits: pitCounts, context: ctx, supply, runoff, setContextView: v => setView(v) };
 }
 
 // The scale bar's row in the layer list (on by default; screen only, as the bar).

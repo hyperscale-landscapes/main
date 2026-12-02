@@ -24,6 +24,8 @@ export const MODULES = {
   'hl/pits-math': 'js/scene/pits-math.js',
   'hl/water-supply': 'js/scene/water-supply.js',
   'hl/water-supply-math': 'js/scene/water-supply-math.js',
+  'hl/surface-water': 'js/scene/surface-water.js',
+  'hl/surface-water-math': 'js/scene/surface-water-math.js',
   'hl/subsurface-info': 'js/scene/subsurface-info.js',
   'hl/extras': 'js/scene/extras.js',
   'hl/export/walls': 'js/export/walls.js',
