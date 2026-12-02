@@ -28,6 +28,7 @@ import { reliefCanvas } from './contours.js';
 import { createGlyphs } from './glyphs.js';
 import { createApron } from './apron.js';
 import { desaturate } from './apron-math.js';
+import { createPointCloud, strataMaterial } from './pointcloud.js';
 import { metresPerPx, niceBar } from './scalebar.js';
 import { heightSampler } from './props-math.js';
 import { decodeTrees } from '../data/props.js';
@@ -45,7 +46,7 @@ export const LANDCOVER_COLOURS = {
   'natural:bare_rock': '#B3ADA4', 'natural:scree': '#B3ADA4',
 };
 const LAND_BASE = '#BDB08E';                // land-cover canvas ground (redrawn in each look's palette)
-export const LOOKS = { guthrie: 'Guthrie', field: 'Field', anthropogenic: 'Anthropogenic' };
+export const LOOKS = { guthrie: 'Guthrie', field: 'Field', anthropogenic: 'Anthropogenic', pointcloud: 'Point Cloud' };
 export const DEFAULT_LOOK = 'guthrie';
 // What each look does beyond its palette. Anthropogenic: a smoothed screen
 // terrain, one painted cartographic drape on an unlit surface, no screen-space
@@ -54,6 +55,9 @@ export const DEFAULT_LOOK = 'guthrie';
 export const LOOK_DEFS = {
   guthrie: {}, field: {},
   anthropogenic: { screenTerrain: true, carto: true, inkPass: false, glyphs: true, fog: true },
+  // Point Cloud: the land as sampled returns on black (pointcloud.js); dark
+  // occluding surfaces, no ink pass, no context apron, a faint depth fade.
+  pointcloud: { pointcloud: true, inkPass: false, fog: true, noContext: true },
 };
 const lookDef = look => LOOK_DEFS[look] || {};
 const stylisedLook = look => !!PALETTES[look];
@@ -236,8 +240,11 @@ export function createScene(container) {
     if (apron && apron.root.visible && apronOn) apron.layout(camera, renderer.getSize(drawSize), ctxInner, H);
     if (dc && dcOn) dc.layout(camera, renderer.getSize(drawSize));
     if (scene.fog) {               // haze follows the camera (live view, grabs and every turntable frame)
-      [scene.fog.near, scene.fog.far] = hazeRange(camera.position.distanceTo(controls.target), PALETTES.anthropogenic.carto);
+      const d = camera.position.distanceTo(controls.target);
+      if (lookDef(view.look).pointcloud) { const f = PALETTES.pointcloud.pc.fade; scene.fog.near = d * f[0]; scene.fog.far = d * f[1]; }
+      else [scene.fog.near, scene.fog.far] = hazeRange(d, PALETTES.anthropogenic.carto);
     }
+    if (pc && pc.group.visible) pc.update(camera, renderer, controls.target);
     renderer.render(scene, camera);
     const inked = stylisedLook(view.look) && view.ink && lookDef(view.look).inkPass !== false;
     if (inked) ink.render(scene, camera, { hide: [ground, ...[...INKLESS, ...(painted() ? [] : POWER_AREA_MESHES)].map(id => meshes[id]).filter(Boolean), ...(props?.parts.lines || []), ...(props?.parts.trees || []), ...(pits ? [pits.group] : []), ...(supply ? [supply.group] : []), ...(spri ? [spri.group] : []), ...(dc ? [dc.group] : []), ...(apron ? apron.inkHide : [])], joinApron: !!apron && (apronOn || energyOn) && apron.root.visible });
@@ -259,6 +266,7 @@ export function createScene(container) {
   let spri = null, spriOn = false;                 // SPRI pins (setPollutionPins; off by default)
   let emis = null, emisOn = false;                 // NAEI emissions drape (setEmissions; off by default)
   let propsSection = null;     // the bundle's props, for crowns and glyphs
+  let pc = null, pcBudget = PALETTES.pointcloud.pc.budget, pcBoundaryKey = null;   // the Point Cloud look (built on first use per model)
   // Carto looks (Anthropogenic): built on first use per model, then cached.
   let screenT = null;          // { T, mesh, border, wallOrig, wallLift, stats }
   let carto = null;            // { canvas, tex, stats }
@@ -323,7 +331,33 @@ export function createScene(container) {
     field: mesh => stylisedMaterial(mesh, 'field'),
     guthrie: mesh => stylisedMaterial(mesh, 'guthrie'),
     anthropogenic: mesh => stylisedMaterial(mesh, 'anthropogenic'),
+    pointcloud: mesh => pointCloudMaterial(mesh),
   };
+  // Point Cloud: every surface is a dark, unlit occluder (pushed back a little
+  // so the returns on it pass the depth test); the slab walls carry the strata.
+  function pointCloudMaterial(mesh) {
+    const { kind, id } = mesh.userData, P = PALETTES.pointcloud, C = P.pc;
+    const flat = c => new THREE.MeshBasicMaterial({ color: c, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+    if (kind === 'terrain-sides') return strataMaterial(C, { zBase: wallTops(mesh.geometry) });
+    if (kind === 'terrain' || kind === 'terrain-steep' || kind === 'terrain-base') return flat(C.background);
+    if (kind === 'water') return flat(P.water);
+    if (id === 'buildings') return flat(C.buildingFill);
+    if (POWER_GROUP_OF[id]) return flat(C.substation);
+    return flat(P.layers[SCREEN_OF[id] || id] || C.substation);
+  }
+  // The ground height above each wall vertex (attribute topZ), for the strata;
+  // returns the walls' lowest z.
+  function wallTops(g) {
+    const p = g.attributes.position;
+    let zb = Infinity, zt = -Infinity;
+    for (let i = 0; i < p.count; i++) { zb = Math.min(zb, p.getZ(i)); zt = Math.max(zt, p.getZ(i)); }
+    if (!g.attributes.topZ) {
+      const t = new Float32Array(p.count);
+      for (let i = 0; i < p.count; i++) t[i] = groundAt ? groundAt(p.getX(i), p.getY(i)) : zt;
+      g.setAttribute('topZ', new THREE.BufferAttribute(t, 1));
+    }
+    return Number.isFinite(zb) ? zb : 0;
+  }
   function stylisedMaterial(mesh, look) {
     const { kind, colour } = mesh.userData, P = PALETTES[look];
     const toon = o => new THREE.MeshToonMaterial({ gradientMap: toonRamp(), ...o });
@@ -516,8 +550,55 @@ export function createScene(container) {
     const geo = !!geology && geologyOn && !view.print;
     if (geology) geology.mesh.visible = geo && shown['terrain-sides'] !== false;
     if (geo && meshes['terrain-sides']) meshes['terrain-sides'].visible = false;
+    refreshPointCloud();
     refreshApron();
   }
+  // ---- The Point Cloud look (pointcloud.js; screen only) ----
+  const pcOn = () => !!lookDef(view.look).pointcloud && !view.print && !!heightsGrid;
+  const pcGeoMats = new Map();
+  function refreshPointCloud() {
+    if (!pcOn()) {
+      if (pc) pc.group.visible = false;
+      if (geology?.mesh.material.isShaderMaterial) geology.setLook(view.look);   // the walls' own texture again
+      return;
+    }
+    if (!pc) buildPointCloud();
+    pc.group.visible = true;
+    if (props) props.group.visible = false;          // wireframe glyphs and green returns stand in for the 3D props
+    pc.setShown({ ...shown, trees: propShown.trees, pylons: propShown.pylons, turbines: propShown.turbines });
+    const key = `${boundaryOn}|${vectors?.boundary?.length || 0}`;
+    if (key !== pcBoundaryKey) { pc.setBoundary(vectors?.boundary, boundaryOn); pcBoundaryKey = key; }
+    // the geology walls take the strata too, their units varying spacing and tint
+    if (geology && meshes['terrain-sides'] && !geology.mesh.material.isShaderMaterial) {
+      const walls = meshes['terrain-sides'].geometry, zBase = wallTops(walls), g = geology.mesh.geometry;
+      if (!g.attributes.topZ) g.setAttribute('topZ', walls.attributes.topZ);
+      const map = geology.mesh.material.map || null;
+      if (!pcGeoMats.has(map)) pcGeoMats.set(map, strataMaterial(PALETTES.pointcloud.pc, { zBase, map }));
+      geology.mesh.material = pcGeoMats.get(map);
+    }
+  }
+  function buildPointCloud() {
+    const { grid, heights } = heightsGrid, { nx, dx, dy, Hmm } = grid;
+    const fillAt = waterFill ? (x, y) => { const f = waterFill[Math.round((Hmm - y) / dy) * nx + Math.round(x / dx)]; return Number.isFinite(f) ? f : -Infinity; } : null;   // NaN off the water
+    const zAt = fillAt ? (x, y) => Math.max(groundAt(x, y), fillAt(x, y)) : groundAt;
+    const waterAt = fillAt ? (x, y) => fillAt(x, y) > groundAt(x, y) + 0.01 : null;
+    let top = 0; for (const v of heights) if (v > top) top = v;
+    if (propsSection && cartoCache.trees === undefined) cartoCache.trees = decodeTrees(propsSection);
+    pc = createPointCloud({ grid: { ...grid, mmPerM: modelSize.mmPerM }, heights, zAt, waterAt, vectors, props: propsSection, trees: cartoCache.trees || null,
+      buildings: meshes.buildings?.geometry || null, zTop: top, cfg: PALETTES.pointcloud.pc, budget: pcBudget, seed });
+    pcBoundaryKey = null;
+    inner.add(pc.group);
+  }
+  function disposePointCloud() {
+    pc?.dispose(); pc = null; pcBoundaryKey = null;
+    for (const m of pcGeoMats.values()) m.dispose(); pcGeoMats.clear();
+  }
+  // The point budget (the Point Cloud look's setting): rebuilt at once if shown.
+  function setPointBudget(n) {
+    pcBudget = Math.max(10000, Math.round(+n || PALETTES.pointcloud.pc.budget));
+    disposePointCloud(); refreshPointCloud();
+  }
+  const pointCloudInfo = () => (pc ? { ...pc.stats, drawn: pc.drawn, on: pc.group.visible } : null);
   // ---- The context apron (bundle context section; screen only) ----
   // context: bundle.context; bbox: bundle.bbox; heights, relief: as setModel.
   function setContext(context, { bbox, grid, heights, relief, on = apronOn } = {}) {
@@ -537,7 +618,7 @@ export function createScene(container) {
   // The Labels layer: the pits' name labels and the context's place names (screen and saved images).
   let labelsOn = false;                     // off by default (JC, 26 Nov 2026)
   function showLabels(on) { labelsOn = !!on; pits?.setLabels(labelsOn); apron?.setLabels(labelsOn); }
-  const contextActive = () => !!apron && (apronOn || energyOn) && stylised();
+  const contextActive = () => !!apron && (apronOn || energyOn) && stylised() && !lookDef(view.look).noContext;
   // The camera's lowest elevation follows the context: above the terrain while it is shown.
   function applyCameraLimits() {
     const next = contextActive() ? CONTEXT_MIN_EL : FIELD.minEl;
@@ -796,7 +877,7 @@ export function createScene(container) {
   }
   // What a mesh shows: its print colour when print colours are on, else its look.
   function applyMaterial(mesh) {
-    if (LAND.has(mesh.userData.id) && shown.terrain === false) { mesh.material = landAsApron(); return; }
+    if (LAND.has(mesh.userData.id) && shown.terrain === false && !lookDef(view.look).pointcloud) { mesh.material = landAsApron(); return; }
     mesh.material = view.print && mesh.userData.printMaterial ? mesh.userData.printMaterial : lookMaterial(mesh);
   }
   // Terrain off: the model's land is not removed but drawn as land cover in the
@@ -841,6 +922,7 @@ export function createScene(container) {
     waterFill = fill && heights ? fill : null; waterGrid = grid; waterOrig = null; waterFilled = false; waterCache = {};
     groundAt = heights ? heightSampler(grid, heights) : null;
     heightsGrid = heights && relief ? { grid, heights } : null; reliefMeta = relief; layerColours = colours || {};
+    disposePointCloud();
     for (const k of Object.keys(meshes)) { inner.remove(meshes[k]); disposeMesh(meshes[k]); delete meshes[k]; }
     for (const k of Object.keys(shown)) delete shown[k];
     props?.dispose(); props = null;
@@ -1036,7 +1118,7 @@ export function createScene(container) {
   // ---- 3D props (trees, turbines, pylons and lines; screen only) ----
   // props: the bundle's props section; heights and grid from buildModel.
   function setProps(section, { grid, heights, zExag = 2, seed: s = null } = {}) {
-    props?.dispose(); props = null;
+    props?.dispose(); props = null; disposePointCloud();
     propsSection = section || null; disposeGlyphs(); delete cartoCache.trees; if (carto) carto.key = null;
     if (!section || !grid || !heights) { refreshVisibility(); return null; }
     props = createProps({ props: section, grid, heights, zExag, seed: seedFrom(s ?? 'props'), ramp: toonRamp });
@@ -1170,9 +1252,9 @@ export function createScene(container) {
   });
 
   function showWaterSupply(on) { supplyOn = !!on; supply?.setVisible(supplyOn); repaintDrapes(); }
-  function showBoundary(on) { boundaryOn = !!on; if (painted() || cartoActive()) paintField(); }
+  function showBoundary(on) { boundaryOn = !!on; if (painted() || cartoActive()) paintField(); refreshPointCloud(); }
   function showGeology(on) { geologyOn = !!on; refreshVisibility(); }
-  function setGeologyLabels(on) { geologyLabels = on && typeof on === 'object' ? { geology: !!on.geology, bgs: !!on.bgs } : { geology: !!on, bgs: !!on }; geology?.setLabels(geologyLabels); }
+  function setGeologyLabels(on) { geologyLabels = on && typeof on === 'object' ? { geology: !!on.geology, bgs: !!on.bgs } : { geology: !!on, bgs: !!on }; geology?.setLabels(geologyLabels); refreshPointCloud(); }
   function setPropsVisible(kind, on) {
     propShown[kind] = on; props?.setVisible(kind, on); glyphs?.setVisible(kind, on); refreshVisibility();
     if (kind === 'trees' && cartoActive()) paintCartoDrape();      // crowns are painted
@@ -1198,7 +1280,8 @@ export function createScene(container) {
 
   function setView(name, animate = true) {
     const d = span * 1.95;
-    const views = { oblique: [0.55, 0.62, 0.85], reverse: [-0.55, 0.62, -0.85], low: [0.25, 0.18, 1.0], top: [0, 1, 0.0001] };
+    const views = { oblique: [0.55, 0.62, 0.85], reverse: [-0.55, 0.62, -0.85], low: [0.25, 0.18, 1.0], top: [0, 1, 0.0001],
+      iso: [Math.SQRT1_2 * Math.cos(Math.PI / 6), Math.sin(Math.PI / 6), -Math.SQRT1_2 * Math.cos(Math.PI / 6)] };   // iso: az 45°, el 30°
     let v = new THREE.Vector3(...(views[name] || views.oblique)).normalize().multiplyScalar(d);
     const target = new THREE.Vector3(0, H * 0.3, 0);
     if (stylised()) {
@@ -1257,6 +1340,7 @@ export function createScene(container) {
     sky: () => gradient([[0, '#7fa6c9'], [0.55, '#c9d9e4'], [1, '#e9e4da']]),
     studio: () => gradient([[0, '#d9d6cf'], [1, '#a9a59c']]),
     white: () => new THREE.Color(0xffffff),
+    black: () => new THREE.Color(PALETTES.pointcloud.pc.background),
     guthrie: () => gradient(PALETTES.guthrie.sky),
     dark: () => gradient([[0, '#2b2e33'], [1, '#141518']]),
     clear: () => null,
@@ -1361,7 +1445,7 @@ export function createScene(container) {
   }
   function orbitEnd() { if (orbitBase) camera.position.copy(orbitBase.pos); camera.lookAt(controls.target); orbitBase = null; }
 
-  return { renderer, scene, camera, controls, view, meshes, focalMm, setContext, showContext, showEnergy, showLabels, get labelsOn() { return labelsOn; }, contextInfo, showScaleBar, get scaleBarOn() { return scaleOn; }, get apron() { return apron; }, setModel, setDrape, setLook, setVisible, setView, setSpin,
+  return { renderer, scene, camera, controls, view, meshes, focalMm, setContext, showContext, showEnergy, showLabels, get labelsOn() { return labelsOn; }, contextInfo, showScaleBar, get scaleBarOn() { return scaleOn; }, get apron() { return apron; }, setModel, setDrape, setLook, setVisible, setView, setSpin, setPointBudget, pointCloudInfo, get pointBudget() { return pcBudget; },
     cameraAngles, setCameraAngles, setInkWidth, setBrushwork,
     setSun, setFov, setHeightScale, setBackground, setPrintColours, setScreenColours, setShadow, grab,
     pause, resume, renderAt, keyNudge, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, setWaterSupply, showWaterSupply, get supplyOn() { return supplyOn; }, setSurfaceWater, showSurfaceWater, setSurfaceWaterOpacity, get runoffOn() { return runoffOn; }, setPollutionPins, showPollutionPins, selectPollution, setPollutionLabels, get spriOn() { return spriOn; }, setEmissions, showEmissions, setEmissionsView, get emisOn() { return emisOn; }, get emissions() { return emis ? { ...emis.current, opacity: emis.opacity } : null; }, get spriSelection() { return spri?.selection ?? null; }, get spriLabelsOn() { return spri?.labelsOn ?? true; }, get runoffOpacity() { return runoff?.opacity ?? null; }, get datacentreOn() { return dcOn; } };

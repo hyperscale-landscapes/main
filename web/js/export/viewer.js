@@ -44,6 +44,8 @@ export const MODULES = {
   'hl/apron-math': 'js/scene/apron-math.js',
   'hl/datacentre': 'js/scene/datacentre.js',
   'hl/datacentre-math': 'js/scene/datacentre-math.js',
+  'hl/pointcloud': 'js/scene/pointcloud.js',
+  'hl/pointcloud-math': 'js/scene/pointcloud-math.js',
   'hl/geo': 'js/geo.js',
   gifenc: 'vendor/gifenc.js',
 };

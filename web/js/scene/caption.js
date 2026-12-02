@@ -61,7 +61,8 @@ function layout(W, caption) {
 // Total height the caption bands add to an image W pixels wide.
 export function captionHeight(W, caption) { const L = layout(W, caption); return L.bandH + L.topH; }
 
-export function withCaption(render, caption, { dark = false } = {}) {
+// clear: leave the picture's own transparency (the bands stay solid); Point Cloud only.
+export function withCaption(render, caption, { dark = false, clear = false } = {}) {
   const W = render.width;
   const { fs, pad, lh, titleFs, legendLines, srcLines, footLines, tw, disc, discInline, bandH, topH, key, keyH } = layout(W, caption);
 
@@ -69,7 +70,9 @@ export function withCaption(render, caption, { dark = false } = {}) {
   out.width = W; out.height = topH + render.height + bandH;
   const g = out.getContext('2d');
   const bg = dark ? '#000000' : '#ffffff', fg = dark ? '#ffffff' : '#000000', muted = dark ? '#b3b3b3' : '#5c5c5c';
-  g.fillStyle = bg; g.fillRect(0, 0, W, out.height);
+  g.fillStyle = bg;
+  if (clear) { g.fillRect(0, 0, W, topH); g.fillRect(0, topH + render.height, W, out.height - topH - render.height); }
+  else g.fillRect(0, 0, W, out.height);
   g.drawImage(render, 0, topH);
   if (key) key.draw(g, 0, topH + render.height, { fg: dark ? '#ffffff' : '#000000', muted: dark ? '#b3b3b3' : '#5c5c5c' });
 

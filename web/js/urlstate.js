@@ -12,7 +12,7 @@
 // Pure functions, plus a throttled writer; no other imports, so Node can
 // test this file directly.
 
-export const STYLES = ['guthrie', 'field', 'anthropogenic'];
+export const STYLES = ['guthrie', 'field', 'anthropogenic', 'pointcloud'];
 export const CONTEXT_VIEWS = ['landscape', 'energy', 'landscape,energy', 'geology'];
 const RETIRED = { mossmorran: 'guthrie' };
 // Water layers that can be named in ?water= (comma-separated, written in this order).

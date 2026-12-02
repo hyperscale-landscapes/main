@@ -1,0 +1,186 @@
+// Point Cloud look: the pure parts (no three.js), so they can be tested in
+// node. Everything works in print millimetres, z up, on the model's height
+// grid (grid: { nx, ny, dx, dy, Wmm, Hmm }; z[j * nx + i] with row 0 at the
+// north edge, as heightSampler reads it). Screen only: nothing here touches
+// the print geometry.
+import { prng } from './palettes.js';
+
+export const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+// Brightness of the ground per grid cell (0-1): slope and ridges (convexity)
+// catch the light; flat ground and hollows stay dim.
+export function groundLight(grid, z, { slopeGain = 2.2, ridgeGain = 9, floor = 0.18 } = {}) {
+  const { nx, ny, dx, dy } = grid, out = new Float32Array(nx * ny);
+  const at = (i, j) => z[Math.min(ny - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const gx = (at(i + 1, j) - at(i - 1, j)) / (2 * dx), gy = (at(i, j + 1) - at(i, j - 1)) / (2 * dy);
+    const slope = Math.hypot(gx, gy);
+    const ridge = (at(i, j) - (at(i - 2, j) + at(i + 2, j) + at(i, j - 2) + at(i, j + 2)) / 4) / (2 * Math.max(dx, dy));
+    out[j * nx + i] = clamp01(floor + slopeGain * slope + ridgeGain * Math.max(0, ridge));
+  }
+  return out;
+}
+
+// The terrain returns: `count` points scattered at random over the plate (so
+// any prefix of the list is an even, thinner sample: the LOD draws a prefix),
+// on the displayed surface, coloured by groundLight, with size and alpha
+// jitter. zAt(x, y): ground (mm); waterAt(x, y): true over open water.
+export function samplePoints({ grid, z, zAt, waterAt = null, count, seed = 1, cfg }) {
+  const r = prng(seed), light = groundLight(grid, z, cfg);
+  const lo = hexRGB(cfg.terrainLow), hi = hexRGB(cfg.terrainHigh), wet = hexRGB(cfg.water);
+  const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), aux = new Float32Array(count * 2);
+  const { nx, ny, dx, dy, Wmm, Hmm } = grid;
+  const [s0, s1] = cfg.pointPx, [a0, a1] = cfg.alpha;
+  for (let k = 0; k < count; k++) {
+    const x = r() * Wmm, y = r() * Hmm;
+    const i = Math.min(nx - 1, Math.round(x / dx)), j = Math.min(ny - 1, Math.max(0, Math.round((Hmm - y) / dy)));
+    const water = waterAt ? waterAt(x, y) : false;
+    pos[3 * k] = x; pos[3 * k + 1] = y; pos[3 * k + 2] = zAt(x, y) + cfg.lift;
+    const b = water ? 0 : light[j * nx + i] ** (cfg.lightGamma ?? 1), c = water ? wet : mix(lo.map(v => v * (cfg.dimFlat ?? 1)), hi, b);
+    const glint = 0.75 + 0.5 * r();                        // a little per-return variation
+    col[3 * k] = c[0] * glint; col[3 * k + 1] = c[1] * glint; col[3 * k + 2] = c[2] * glint;
+    aux[2 * k] = s0 + (s1 - s0) * (water ? 0.2 : 0.35 * r() + 0.65 * b);       // size (px)
+    aux[2 * k + 1] = water ? cfg.waterAlpha : a0 + (a1 - a0) * (0.4 * r() + 0.6 * b);   // alpha
+  }
+  return { pos, col, aux };
+}
+
+// How many of the points to draw: about one per `spacingPx` device pixels over
+// the plate's area on screen (pxPerMm: device px per model mm at the target).
+export function lodCount({ Wmm, Hmm, pxPerMm, spacingPx, min, max }) {
+  const n = Math.round(Wmm * Hmm * pxPerMm * pxPerMm / (spacingPx * spacingPx));
+  return Math.max(Math.min(min, max), Math.min(max, n));
+}
+
+// A round interval near span / n (1, 2 or 5 x 10^k).
+export function niceStep(span, n) {
+  const raw = span / Math.max(1, n), p = 10 ** Math.floor(Math.log10(raw || 1)), m = raw / p;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+}
+
+// Contour filaments (marching squares) on the height grid: segments
+// [x0, y0, z0, x1, y1, z1, ...] at every `step` mm of height.
+export function contourSegments(grid, z, step, lift = 0) {
+  const { nx, ny, dx, dy, Hmm } = grid, out = [];
+  let lo = Infinity, hi = -Infinity;
+  for (const v of z) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (!(step > 0) || !(hi > lo)) return new Float32Array(0);
+  const X = i => Math.min(i * dx, grid.Wmm), Y = j => Math.max(0, Hmm - j * dy);
+  for (let level = Math.ceil(lo / step) * step; level <= hi; level += step) {
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const v = [z[j * nx + i], z[j * nx + i + 1], z[(j + 1) * nx + i + 1], z[(j + 1) * nx + i]];
+      const c = [[X(i), Y(j)], [X(i + 1), Y(j)], [X(i + 1), Y(j + 1)], [X(i), Y(j + 1)]];
+      const hits = [];
+      for (let e = 0; e < 4; e++) {
+        const a = v[e], b = v[(e + 1) % 4];
+        if ((a < level) !== (b < level)) {
+          const t = (level - a) / (b - a), p = c[e], q = c[(e + 1) % 4];
+          hits.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+        }
+      }
+      for (let h = 0; h + 1 < hits.length; h += 2) out.push(hits[h][0], hits[h][1], level + lift, hits[h + 1][0], hits[h + 1][1], level + lift);
+    }
+  }
+  return Float32Array.from(out);
+}
+
+// A polyline [x, y, x, y, ...] laid on the ground as segments, densified so it
+// follows the terrain (step mm), lifted by `lift` mm; pieces off the plate are dropped.
+export function drapeLine(p, zAt, { step = 0.5, lift = 0.1, Wmm = Infinity, Hmm = Infinity } = {}) {
+  const out = [];
+  const on = (x, y) => x >= 0 && y >= 0 && x <= Wmm && y <= Hmm;
+  for (let k = 2; k < p.length; k += 2) {
+    const x0 = p[k - 2], y0 = p[k - 1], x1 = p[k], y1 = p[k + 1];
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / step));
+    for (let s = 0; s < n; s++) {
+      const ax = x0 + (x1 - x0) * s / n, ay = y0 + (y1 - y0) * s / n, bx = x0 + (x1 - x0) * (s + 1) / n, by = y0 + (y1 - y0) * (s + 1) / n;
+      if (!on(ax, ay) || !on(bx, by)) continue;
+      out.push(ax, ay, zAt(ax, ay) + lift, bx, by, zAt(bx, by) + lift);
+    }
+  }
+  return out;
+}
+
+// Evenly spaced points along segments [x0,y0,z0,x1,y1,z1,...] (halo sprites, markers).
+export function pointsAlong(seg, step) {
+  const out = [];
+  let carry = 0;
+  for (let k = 0; k < seg.length; k += 6) {
+    const L = Math.hypot(seg[k + 3] - seg[k], seg[k + 4] - seg[k + 1], seg[k + 5] - seg[k + 2]);
+    let t = carry;
+    while (t <= L) { const f = L ? t / L : 0; out.push(seg[k] + (seg[k + 3] - seg[k]) * f, seg[k + 1] + (seg[k + 4] - seg[k + 1]) * f, seg[k + 2] + (seg[k + 5] - seg[k + 2]) * f); t += step; }
+    carry = t - L;
+  }
+  return out;
+}
+
+// A lattice-tower outline at unit height, as segments (local x across the
+// line, y along it, z up): four tapering legs, horizontal frames, X-bracing on
+// each face, and three crossarms (the widths of props.js's solid tower).
+export function latticeTower() {
+  const levels = [0, 0.2, 0.4, 0.62, 0.78, 0.93, 1];
+  const half = h => (h <= 0.62 ? 0.12 - (0.12 - 0.035) * h / 0.62 : 0.035 - 0.015 * (h - 0.62) / 0.38);
+  const corner = (h, c) => { const w = half(h); return [[-w, -w], [w, -w], [w, w], [-w, w]][c].concat(h); };
+  const s = [];
+  const seg = (a, b) => s.push(...a, ...b);
+  for (let l = 0; l < levels.length - 1; l++) {
+    const h0 = levels[l], h1 = levels[l + 1];
+    for (let c = 0; c < 4; c++) {
+      seg(corner(h0, c), corner(h1, c));                               // leg
+      seg(corner(h1, c), corner(h1, (c + 1) % 4));                     // frame
+      if (h1 <= 0.62) { seg(corner(h0, c), corner(h1, (c + 1) % 4)); seg(corner(h0, (c + 1) % 4), corner(h1, c)); }   // X-bracing
+    }
+  }
+  for (const [h, w] of [[0.62, 0.25], [0.78, 0.31], [0.93, 0.21]]) {
+    seg([-w, 0, h], [w, 0, h]);                                          // arm
+    seg([-w, 0, h], [-half(h), 0, h + 0.05]); seg([w, 0, h], [half(h), 0, h + 0.05]);   // ties
+    seg([-w, 0, h], [-w, 0, h - 0.04]); seg([w, 0, h], [w, 0, h - 0.04]);               // insulators
+  }
+  return s;
+}
+export function poleGlyph() { return [0, 0, 0, 0, 0, 1, -0.1, 0, 0.93, 0.1, 0, 0.93]; }
+// A wind turbine: tower, nacelle and three blades (unit hub height, rotor radius R).
+export function turbineGlyph(R) {
+  const s = [0, 0, 0, 0, 0, 1];
+  for (let b = 0; b < 3; b++) { const a = Math.PI / 2 + b * 2 * Math.PI / 3; s.push(0, -0.03, 1, Math.cos(a) * R, -0.03, 1 + Math.sin(a) * R); }
+  return s;
+}
+// Place a unit glyph: scale h, turn by yaw (radians about z), move to (x, y, z0).
+export function placeGlyph(unit, { x, y, z0, h, yaw = 0 }) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), out = new Array(unit.length);
+  for (let k = 0; k < unit.length; k += 3) {
+    const u = unit[k] * h, v = unit[k + 1] * h;
+    out[k] = x + u * c - v * s; out[k + 1] = y + u * s + v * c; out[k + 2] = z0 + unit[k + 2] * h;
+  }
+  return out;
+}
+
+// The model's bounding box (0..W, 0..H, 0..top) as 12 edges, and its 8 corners.
+export function boxEdges(W, H, top) {
+  const c = [[0, 0, 0], [W, 0, 0], [W, H, 0], [0, H, 0], [0, 0, top], [W, 0, top], [W, H, top], [0, H, top]];
+  const e = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+  return { segments: e.flatMap(([a, b]) => [...c[a], ...c[b]]), corners: c.flat() };
+}
+
+// Tree returns: a small cluster per tree, around the crown above its ground.
+// trees: decodeTrees() (metres); mmPerM; zAt(x, y) mm.
+export function treePoints(trees, { mmPerM, zAt, Wmm, Hmm, seed = 1, cfg, max = Infinity, keep = null }) {
+  const r = prng(seed ^ 0x9e3779b9), lo = hexRGB(cfg.treeLow), hi = hexRGB(cfg.treeHigh);
+  const pos = [], col = [];
+  const [n0, n1] = cfg.treePointsPerTree;
+  for (let i = 0; i < trees.count && pos.length / 3 < max; i++) {
+    const x = trees.x[i] * mmPerM, y = trees.y[i] * mmPerM;
+    if (x < 0 || y < 0 || x > Wmm || y > Hmm || (keep && !keep(x, y))) continue;
+    const h = Math.max(2, trees.h[i]) * mmPerM * cfg.treeHeightK, rad = Math.max(1.5, trees.crownR[i]) * mmPerM, g = zAt(x, y);
+    const n = Math.round(n0 + (n1 - n0) * Math.min(1, trees.crownR[i] / 6));
+    for (let k = 0; k < n; k++) {
+      const a = r() * 2 * Math.PI, d = Math.sqrt(r()) * rad, up = 0.35 + 0.65 * r();
+      pos.push(x + Math.cos(a) * d, y + Math.sin(a) * d, g + cfg.lift + h * up);
+      const c = mix(lo, hi, 0.3 * r() + 0.7 * up);
+      col.push(...c);
+    }
+  }
+  return { pos: Float32Array.from(pos), col: Float32Array.from(col) };
+}

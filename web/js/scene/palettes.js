@@ -130,6 +130,65 @@ PALETTES.anthropogenic = {
   },
 };
 
+// Point Cloud (brief: docs/pointcloud-style-prompt.md): the land as LiDAR-like
+// returns on black, infrastructure glowing pale cyan. Screen only. Every
+// colour, size and budget of the look is in `pc` (scene/pointcloud.js reads
+// nothing else); the other keys keep the shared scene code working.
+PALETTES.pointcloud = {
+  ...PALETTES.guthrie,
+  name: 'Point Cloud',
+  brushwork: false,
+  landBase: '#0b2a2e',
+  layers: { water: '#06262b', buildings: '#0f3a40', roads: '#7fe9f5', rail: '#2a9aa6', residues: '#2a9aa6', receptors: '#2fd4d4', power: '#bff8ff' },
+  roof: '#03090b',                 // the proposed data centre's body (its lines take `ink`)
+  water: '#06262b',
+  walls: { light: '#03090b', dark: '#03090b', base: '#000000' },
+  channel: '#000000',
+  ink: '#ffd84a',                  // data-centre outlines: the warm accent (no ink pass in this look)
+  background: 'black',
+  haze: '#000000',
+  overlays: { roadFill: '#7fe9f5', roadCasing: '#000000', rail: '#2a9aa6', power: '#bff8ff' },
+  captionNote: 'Point Cloud: terrain drawn as sampled points from the model heights (not LiDAR)',
+  pc: {
+    background: '#020406',
+    fade: [0.85, 3.2],             // depth fade: fog from (camera distance x) near to far, to black
+    // terrain returns
+    budget: 600000,                // points sampled (the cap; a setting in the studio)
+    budgets: [150000, 300000, 600000, 1000000, 1600000],
+    spacingPx: 3.2,                // LOD: aim for one point per this many device px
+    minPoints: 40000,
+    pointPx: [0.9, 1.7],           // size range, device px at pixel ratio 1
+    alpha: [0.3, 0.95],            // alpha jitter range
+    dimFlat: 0.45,                 // flat ground's colour, as a share of terrainLow
+    lightGamma: 1.4,               // >1: only the steeper ground and the crests get bright
+    terrainLow: '#0e6b73', terrainHigh: '#2fd4d4',
+    slopeGain: 2.2, ridgeGain: 9,  // brightness from slope and ridges (convexity)
+    floor: 0.08,                   // brightness of flat, hollow ground
+    water: '#0a3c44', waterAlpha: 0.35,
+    lift: 0.06,                    // mm above the surface (points), filaments a little less
+    // contour filaments
+    contours: 22,                  // about this many levels over the relief
+    contour: '#16a3ad', contourAlpha: 0.32,
+    // vegetation
+    treeLow: '#3fbf4f', treeHigh: '#7be36a', treeShare: 0.15, treePx: 1.6, treeAlpha: 0.75,
+    treePointsPerTree: [3, 10], treeHeightK: 1.6,
+    // infrastructure corridor (additive)
+    wire: '#bff8ff', wireAlpha: 0.95,
+    majorRoad: '#7fe9f5', majorRoadAlpha: 0.42, minorRoad: '#2a9aa6', minorRoadAlpha: 0.16,
+    rail: '#2a9aa6', railAlpha: 0.3,
+    halo: '#bff8ff', haloPx: 9, haloAlpha: 0.07, haloStepMm: 0.9, roadHalo: false,   // halo on the power lines (and major roads if roadHalo)
+    glyph: '#bff8ff', glyphAlpha: 0.85,
+    buildingFill: '#020608', buildingEdge: '#2fd4d4', buildingEdgeAlpha: 0.32,
+    substation: '#1f6f78',
+    // site markers (warm accent, sparingly)
+    marker: '#ffd84a', markerPx: 2.6, markerStepMm: 1.6,
+    // slab sides
+    strata: 26, strataLine: '#2fd4d4', strataBase: '#02090b', strataAlpha: 0.75,
+    // bounding box
+    box: '#5fd0e0', boxAlpha: 0.4, boxNodePx: 6, headroom: 0.45,
+  },
+};
+
 // Brushwork for the Guthrie drape: deterministic short curved strokes, as data
 // (so a seed always gives the same strokes and GIF frames do not shimmer).
 export const BRUSHWORK = {

@@ -40,6 +40,7 @@ export function mountStudio(el, scene, host) {
       <label class="check" name="reliefRow"${LOOK_DEFS[scene.view.look]?.carto ? '' : ' hidden'}><input type="checkbox" name="relief"${scene.view.relief !== false ? ' checked' : ''}> Relief shading (from the model's heights)</label>
       <label class="check" name="crownRow"${LOOK_DEFS[scene.view.look]?.carto ? '' : ' hidden'}><input type="checkbox" name="crowns"${scene.view.crowns !== false ? ' checked' : ''}> Crown symbols (woodland drawn as symbols)</label>
       <label class="check" name="contourRow"${LOOK_DEFS[scene.view.look]?.carto ? ' hidden' : ''}><input type="checkbox" name="contours"${scene.view.contours ? ' checked' : ''}> Contour lines</label>
+      <label class="range" name="pcRow"${LOOK_DEFS[scene.view.look]?.pointcloud ? '' : ' hidden'}>Points <select name="pcBudget" aria-label="Point budget">${PALETTES.pointcloud.pc.budgets.map(n => `<option value="${n}"${n === (scene.pointBudget ?? PALETTES.pointcloud.pc.budget) ? ' selected' : ''}>${n >= 1e6 ? `${n / 1e6} million` : `${n / 1e3}k`}</option>`).join('')}</select></label>
       <label class="check"><input type="checkbox" name="mist"${scene.view.mist?.[scene.view.look] ? ' checked' : ''}> Mist (distance haze)</label>
     </fieldset>
     <fieldset><legend>Camera</legend>
@@ -48,6 +49,7 @@ export function mountStudio(el, scene, host) {
         <button type="button" data-view="reverse">Reverse</button>
         <button type="button" data-view="low">Low angle</button>
         <button type="button" data-view="top">From above</button>
+        <button type="button" data-view="iso">Isometric</button>
       </div>
       <label class="range">Lens <input type="range" name="fov" min="10" max="60" value="${Math.round(scene.view.fov)}"><output name="fovV"></output></label>
       <label class="check"><input type="checkbox" name="spin"> Turn slowly</label>
@@ -93,7 +95,7 @@ export function mountStudio(el, scene, host) {
     <fieldset name="bgSet"><legend>Background</legend>
       <select name="bg" aria-label="Background">
         <option value="sky">Sky</option><option value="studio">Studio grey</option>
-        <option value="white">White</option><option value="guthrie">Guthrie sky</option><option value="dark">Charcoal</option>
+        <option value="white">White</option><option value="guthrie">Guthrie sky</option><option value="dark">Charcoal</option><option value="black">Black</option>
         <option value="clear">Transparent</option>
       </select>
     </fieldset>
@@ -148,6 +150,7 @@ export function mountStudio(el, scene, host) {
   q('bg').value = scene.view.background;
   q('spin').addEventListener('change', e => scene.setSpin(e.target.checked));
   q('bg').addEventListener('change', e => scene.setBackground(e.target.value));
+  q('pcBudget').addEventListener('change', e => { scene.setPointBudget?.(+e.target.value); host.onChange?.(scene.view); });
   const inkLabel = () => { q('inkV').value = `${(+q('ink').value).toFixed(1)} px`; };
   q('ink').addEventListener('input', () => { scene.setInkWidth(+q('ink').value); inkLabel(); });
   inkLabel();
@@ -168,6 +171,7 @@ export function mountStudio(el, scene, host) {
     q('contourRow').hidden = !!LOOK_DEFS[to]?.carto;     // Anthropogenic has its contours in the relief
     q('mist').checked = !!scene.view.mist?.[to];          // mist is remembered per look
     q('inkRow').hidden = LOOK_DEFS[to]?.inkPass === false;
+    q('pcRow').hidden = !LOOK_DEFS[to]?.pointcloud;
     // controls elsewhere that a look makes meaningless (e.g. the 3D tree height in Anthropogenic)
     document.querySelectorAll('[data-hide-looks]').forEach(n => { n.hidden = n.dataset.hideLooks.split(' ').includes(to); });
     q('bg').value = scene.view.background;     // each look brings its own background
@@ -218,9 +222,15 @@ export function mountStudio(el, scene, host) {
   }
   // The captioned image, without downloading it (also used by artefact exports).
   function compose(mult = +q('res').value) {
-    return withCaption(scene.grab(mult), caption(), { dark: scene.view.background === 'dark' });
+    return withCaption(scene.grab(mult), caption(), captionBands());
   }
 
+  // Caption bands: black for the dark backgrounds; a transparent background
+  // stays transparent in Point Cloud stills (for papers and the site).
+  function captionBands() {
+    const bg = scene.view.background, pcl = !!LOOK_DEFS[scene.view.look]?.pointcloud;
+    return { dark: bg === 'dark' || bg === 'black' || (pcl && bg === 'clear'), clear: pcl && bg === 'clear' };
+  }
   async function grab() {
     const out = compose();
     const blob = await new Promise(r => out.toBlob(r, 'image/png'));
@@ -240,7 +250,7 @@ export function mountStudio(el, scene, host) {
   function animOpts(fps) {
     const s = SIZES[q('animSize').value];
     return { w: s.w, h: s.h, seconds: +q('secs').value, fps, turn: q('half').checked ? 0.5 : 1,
-      holdSeconds: q('hold').checked ? 1.5 : 0, dark: scene.view.background === 'dark' };
+      holdSeconds: q('hold').checked ? 1.5 : 0, dark: captionBands().dark };
   }
   function download(blob, name) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
