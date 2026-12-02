@@ -141,6 +141,51 @@
       "sources": [
         "upload"
       ]
+    },
+    {
+      "id": "pollution",
+      "name": "Pollution",
+      "colour_screen": "#D55E00",
+      "print": false,
+      "why": "What regulated industry reports releasing into the air, water and waste water around a site, and modelled estimates of emissions across the area. The two sources measure different things and are shown separately.",
+      "why_status": "draft, for JC review",
+      "sources": [
+        "sepa-spri",
+        "sepa-authorised-sites",
+        "naei-gridded"
+      ],
+      "sublayers": [
+        {
+          "id": "spri",
+          "name": "Reported industrial releases (SPRI)",
+          "print": false,
+          "label": "REPORTED",
+          "medium_colours": {
+            "Air": "#56B4E9",
+            "Water": "#0072B2",
+            "Waste Water": "#009E73",
+            "Waste transfer": "#D55E00"
+          },
+          "why": "Each pin is a SEPA-regulated site that reported releases to the Scottish Pollutant Release Inventory: what the operator told SEPA it released to air, water or waste water, or sent off site as waste, in a year. Only releases above a threshold must be quantified, so a site or pollutant that is not shown is not a zero. Pale pins are permitted industrial sites with no SPRI return. Screen only.",
+          "why_status": "draft, for JC review",
+          "sources": [
+            "sepa-spri",
+            "sepa-authorised-sites"
+          ]
+        },
+        {
+          "id": "naei",
+          "name": "Modelled emissions (NAEI, 1 km)",
+          "print": false,
+          "label": "MODELLED",
+          "why": "The UK emissions inventory spreads national totals onto 1 km squares using proxy data such as traffic, population and reported point sources. Each square is an estimate of what is emitted there in a year: not a measurement, and not what people breathe. Screen only.",
+          "why_status": "draft, for JC review",
+          "opacity_label": "Opacity",
+          "sources": [
+            "naei-gridded"
+          ]
+        }
+      ]
     }
   ]
 }

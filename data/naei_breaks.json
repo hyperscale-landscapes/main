@@ -1,0 +1,114 @@
+{
+ "schema": "hyperscale-landscapes/naei-breaks@1",
+ "classes": 5,
+ "method": "quantiles of the model cells of all curated sites (ASSUMED)",
+ "made": "2026-12-02",
+ "sites": [
+  "auchtertool-cato",
+  "blackdog",
+  "chapelcross",
+  "clydebridge",
+  "cockenzie",
+  "coldstream",
+  "data-vita-fortis",
+  "data-vita-lancaster-road",
+  "data-vita-south-lanridge",
+  "drumshangie",
+  "dunbar",
+  "duns",
+  "freeport-west-calder",
+  "greenock",
+  "haspielaw",
+  "hunterston",
+  "hurlford",
+  "irvine-i3",
+  "killean-cowal",
+  "larbert",
+  "newhouse",
+  "ochiltree",
+  "plean",
+  "ravenscraig",
+  "south-gyle",
+  "wester-hermiston",
+  "westerhill"
+ ],
+ "pollutants": {
+  "nox": {
+   "year": 2024,
+   "unit": "t/km\u00b2/yr",
+   "cells": 296,
+   "breaks": [
+    0.2435486812698076,
+    0.4238393789797746,
+    1.5277161959686172,
+    7.103558924584734
+   ]
+  },
+  "pm2_5": {
+   "year": 2024,
+   "unit": "t/km\u00b2/yr",
+   "cells": 296,
+   "breaks": [
+    0.03643153105015815,
+    0.07168069773169713,
+    0.18238490303322272,
+    0.7836663843048908
+   ]
+  },
+  "pm10": {
+   "year": 2024,
+   "unit": "t/km\u00b2/yr",
+   "cells": 296,
+   "breaks": [
+    0.07607082562876326,
+    0.15610439420041086,
+    0.3172974471886987,
+    1.5058801203923393
+   ]
+  },
+  "so2": {
+   "year": 2024,
+   "unit": "t/km\u00b2/yr",
+   "cells": 296,
+   "breaks": [
+    0.008252285806986906,
+    0.020663413943446406,
+    0.0803485833340126,
+    0.3026259036344572
+   ]
+  },
+  "nh3": {
+   "year": 2024,
+   "unit": "t/km\u00b2/yr",
+   "cells": 296,
+   "breaks": [
+    0.26718512169372594,
+    0.6328856497916602,
+    0.9361374189387485,
+    1.788565418059714
+   ]
+  },
+  "voc": {
+   "year": 2024,
+   "unit": "t/km\u00b2/yr",
+   "cells": 296,
+   "breaks": [
+    0.852933158086356,
+    1.5994306806424106,
+    2.290111686340289,
+    6.21174507817507
+   ]
+  },
+  "co2": {
+   "year": 2024,
+   "unit": "t C/km\u00b2/yr",
+   "cells": 296,
+   "breaks": [
+    18.37063157265575,
+    46.70392348818934,
+    227.75134682295163,
+    1201.8685531138894
+   ]
+  }
+ }
+}

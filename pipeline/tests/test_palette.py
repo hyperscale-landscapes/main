@@ -105,3 +105,18 @@ def test_print_presets_distinct_under_deuteranopia():
             for j in range(i + 1, len(objs)):
                 d = ciede2000(labs[i], labs[j])
                 assert d >= MIN_DE, f"{pid}: {objs[i]['name']} vs {objs[j]['name']} ΔE00={d:.1f}"
+
+
+def test_pollution_medium_colours_are_colour_blind_safe():
+    """The SPRI pin heads (air, water, waste water, waste transfer) must stay apart."""
+    med = next(s for s in load_layers()["pollution"]["sublayers"] if s["id"] == "spri")["medium_colours"]
+    failures = []
+    for vision, mat in [("normal", None)] + list(MACHADO.items()):
+        labs = {k: _sim(c, mat) for k, c in med.items()}
+        ks = list(labs)
+        for i in range(len(ks)):
+            for j in range(i + 1, len(ks)):
+                d = ciede2000(labs[ks[i]], labs[ks[j]])
+                if d < MIN_DE:
+                    failures.append(f"{vision}: {ks[i]} vs {ks[j]} ΔE00={d:.1f}")
+    assert not failures, "\n".join(failures)

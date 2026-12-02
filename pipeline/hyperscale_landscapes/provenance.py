@@ -107,6 +107,27 @@ SOURCES: dict[str, dict] = {
         "url": "https://services3.arcgis.com/SClJFeTjrkPbtMzT/arcgis/rest/services/SW_Water_Supply_Catchments_Public_(view)/FeatureServer",
         "status": "to verify",
     },
+    "sepa-spri": {
+        "name": "SEPA, Scottish Pollutant Release Inventory: yearly full-data workbooks (2020-2023, 2025)",
+        "licence": "to verify: no licence statement on the workbooks or the publications page; SEPA's SPRI ATOM feeds say OGL",
+        "attribution": "Scottish Pollutant Release Inventory: © SEPA",
+        "url": "https://beta.sepa.scot/topics/environmental-data-and-reporting/spri/spri-publications/",
+        "status": "to verify",
+    },
+    "sepa-authorised-sites": {
+        "name": "SEPA authorised sites: industrial, waste, water and radioactive-substances permits (Open/Utility_and_Governmental_Services REST service)",
+        "licence": "to verify: service copyright text '© Scottish Environment Protection Agency'",
+        "attribution": "Authorised sites: © SEPA",
+        "url": "https://map.sepa.org.uk/server/rest/services/Open/Utility_and_Governmental_Services/MapServer",
+        "status": "to verify",
+    },
+    "naei-gridded": {
+        "name": "UK National Atmospheric Emissions Inventory, 1 km gridded emissions (NAEI 2024 submission, year 2024)",
+        "licence": "to verify: the zip's note says Great Britain downloads are under the OGL; derived from OS, Royal Mail and ONS data",
+        "attribution": "NAEI gridded emissions: © Crown copyright (DESNZ), OGL. Contains OS data © Crown copyright and database right",
+        "url": "https://naei.energysecurity.gov.uk/data/maps/download-gridded-emissions",
+        "status": "to verify",
+    },
     "none": {
         "name": "No features in this area",
         "licence": None, "attribution": "", "url": None, "status": "n/a",

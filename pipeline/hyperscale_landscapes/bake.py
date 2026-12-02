@@ -27,11 +27,20 @@ Water, providers/water_supply.py) and ``surface_water`` (SEPA flood map v3.0
 extents as a run-length-coded grid, providers/surface_water.py). Older
 bundles stay readable.
 
+Schema @6 (2 Dec 2026) adds an optional ``pollution`` section, screen and
+artefact only: ``spri`` (sites reporting to SEPA's Scottish Pollutant
+Release Inventory within the model area plus a buffer, joined to SEPA's
+authorised sites; REPORTED, providers/spri.py) and ``naei`` (NAEI 1 km
+gridded emissions clipped to the model plus one cell; MODELLED,
+providers/naei.py). The two are kept apart and never combined. Older
+bundles stay readable.
+
     python -m hyperscale_landscapes.bake auchtertool-cato
     python -m hyperscale_landscapes.bake --reuse auchtertool-cato     # keep the bundle's OSM and elevation
     python -m hyperscale_landscapes.bake --context auchtertool-cato   # add or refresh only the context section
     python -m hyperscale_landscapes.bake --context-power auchtertool-cato   # only context.power (cached OSM)
     python -m hyperscale_landscapes.bake --water auchtertool-cato     # add or refresh only the water section
+    python -m hyperscale_landscapes.bake --pollution auchtertool-cato # add or refresh only the pollution section
 """
 from __future__ import annotations
 
@@ -55,7 +64,7 @@ TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}
 ZOOM = 14
 MAX_BUNDLE_BYTES = 5_000_000
 LIDAR_RES_M = 4.0
-SCHEMA = "hyperscale-landscapes/site-bundle@5"
+SCHEMA = "hyperscale-landscapes/site-bundle@6"
 M_PER_DEG_LAT = 111_320.0          # as web/js/geo.js
 # One tree: x, y (uint16, from the bbox SW corner, in TREE_XY_UNIT), h (uint16 dm),
 # archetype (uint8), source (uint8), crown radius (uint8 dm, capped at 25.5 m).
@@ -94,7 +103,7 @@ def bake(site_id: str, reuse: bool = False) -> dict:
         if bundle.get("bbox") != bb:
             raise SystemExit(f"{site_id}: the bundle's area differs from the site's; rebake without --reuse")
         bundle["schema"] = SCHEMA
-        for k in ("props", "subsurface", "context", "water"):
+        for k in ("props", "subsurface", "context", "water", "pollution"):
             bundle.pop(k, None)
         lidar = bundle["elevation"].get("lidar")
     else:
@@ -125,6 +134,7 @@ def bake(site_id: str, reuse: bool = False) -> dict:
     from .context import context_section
     bundle["context"] = context_section(site, bundle)
     bundle["water"] = water_section(site)
+    bundle["pollution"] = pollution_section(site)
     data = _write(out, bundle)
     _index(sites, site_id, out, bundle)
     return {"file": str(out), "bytes": len(data), "added_bytes": len(data) - base_bytes,
@@ -190,6 +200,43 @@ def bake_water(site_id: str) -> dict:
             "methods": {k: v["method"] for k, v in sw["layers"].items()},
             "sewer_catchments": sc["extras"].get("sewer_catchments", {}).get("count"),
             "septic_tanks": sc["extras"].get("septic_tanks", {}).get("count")}
+
+
+_spri_years = None
+
+
+def pollution_section(site: dict) -> dict:
+    """The @6 pollution section: SPRI sites (REPORTED) and NAEI grids (MODELLED), kept apart."""
+    global _spri_years
+    from .providers import naei, spri
+    if _spri_years is None:
+        _spri_years = spri.load_years()      # five workbooks, parsed once per run
+    return {"spri": spri.fetch(site, years=_spri_years), "naei": naei.fetch(site)}
+
+
+def bake_pollution(site_id: str) -> dict:
+    """Add or refresh only the @6 pollution section. Every other section of
+    the bundle is kept exactly as it is (so the print model cannot change)."""
+    from .providers import spri
+    sites = data_dir() / "sites"
+    site = json.loads((sites / f"{site_id}.geojson").read_text())
+    out = sites / f"{site_id}.bundle.json.gz"
+    before = out.read_bytes()
+    bundle = json.loads(gzip.decompress(before))
+    if bundle.get("bbox") != site["properties"]["model_bbox"]:
+        raise SystemExit(f"{site_id}: the bundle's area differs from the site's; rebake in full")
+    bundle.pop("pollution", None)
+    base = len(gzip.compress(json.dumps(bundle, separators=(",", ":")).encode(), 9))
+    bundle["schema"] = SCHEMA
+    bundle["pollution"] = p = pollution_section(site)
+    data = _write(out, bundle)
+    sp, na = p["spri"], p["naei"]
+    return {"site": site_id, "bytes_before": len(before), "bytes_after": len(data), "added_bytes": len(data) - base,
+            "spri": sp["counts"], "joins": sp["join"]["counts"],
+            "top_air": spri.top_pollutants(sp, "Air"), "top_water": spri.top_pollutants(sp, "Water"),
+            "data_centre_permits": [d["holder"] for d in sp["data_centre_permits"]],
+            "naei": {c: {"cells": v["stats_model_cells"], "grid": [v["grid"]["w"], v["grid"]["h"]]}
+                     for c, v in na["pollutants"].items()}}
 
 
 def bake_context_power(site_id: str) -> dict:
@@ -358,6 +405,8 @@ if __name__ == "__main__":
     for sid in [a for a in args if not a.startswith("--")] or ["auchtertool-cato"]:
         if "--water" in args:
             print(json.dumps(bake_water(sid)), flush=True)
+        elif "--pollution" in args:
+            print(json.dumps(bake_pollution(sid)), flush=True)
         elif power_only:
             print(json.dumps(bake_context_power(sid)), flush=True)
         else:

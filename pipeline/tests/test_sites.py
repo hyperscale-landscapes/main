@@ -34,7 +34,8 @@ def test_curated_bundles_are_small_and_valid():
         assert p.stat().st_size < 5_000_000, s["id"]
         b = json.loads(gzip.decompress(p.read_bytes()))
         assert b["schema"] in ("hyperscale-landscapes/site-bundle@2", "hyperscale-landscapes/site-bundle@3",
-                               "hyperscale-landscapes/site-bundle@4", "hyperscale-landscapes/site-bundle@5")
+                               "hyperscale-landscapes/site-bundle@4", "hyperscale-landscapes/site-bundle@5",
+                               "hyperscale-landscapes/site-bundle@6")
         if "context" in b:   # @4: the context grid is complete and snapped to the model edges
             from hyperscale_landscapes import context as C
             e = b["context"]["elevation"]
@@ -43,7 +44,7 @@ def test_curated_bundles_are_small_and_valid():
             assert abs(e["x0_m"] + e["pad_cells_x"] * e["dx_m"]) < 0.01, s["id"]
             assert b["context"]["label"] == "CONTEXT" and b["context"]["osm"]["elements"] is not None
             assert "Copernicus" in e["attribution"]
-        if b["schema"][-2:] in ("@3", "@4", "@5"):   # props and subsurface present and well formed
+        if b["schema"][-2:] in ("@3", "@4", "@5", "@6"):   # props and subsurface present and well formed
             t = b["props"]["trees"]
             assert t["record"] == "<HHHBBB" and len(t["data"]) * 3 // 4 >= 9 * t["count"], s["id"]
             assert b["subsurface"]["nonCommercial"] is True
@@ -56,6 +57,20 @@ def test_curated_bundles_are_small_and_valid():
             assert "SEPA" in sw["attribution"] and "Crown copyright" in sw["attribution"]
             assert sc["in_any"] == bool(sc["catchments"]) and (sc["in_any"] or sc["note"])
             assert "to verify" in sc["source"]["licence_status"]
+        if "pollution" in b:   # @6: SPRI (REPORTED) and NAEI (MODELLED), kept apart; licences flagged
+            from hyperscale_landscapes.providers.naei import dequantise
+            sp, na = b["pollution"]["spri"], b["pollution"]["naei"]
+            assert "to verify" in sp["licence_status"] and "to verify" in na["licence_status"]
+            assert set(sp["labels"]) == {"REPORTED", "ASSUMED"} and "MODELLED" in na["labels"]
+            for st in sp["sites"]:
+                assert st["location"]["method"] in ("spri_coordinates", "authorised_site") and st["outside_m"] <= sp["buffer_m"]
+                assert all(len(r) == len(sp["release_columns"]) for r in st["releases"])
+            for code, p in na["pollutants"].items():
+                g = p["grid"]
+                assert len(g["data"]) == len(g["model_share"]) == g["w"] * g["h"], (s["id"], code)
+                assert (g["origin_bng"][0] + 50_000) % 1000 == 0 and (g["origin_bng"][1] + 50_000) % 1000 == 0
+                v = dequantise(__import__("numpy").array(g["data"], dtype="uint16"), g["scale"], g["offset"], g["nodata"])
+                assert v.shape == (g["w"] * g["h"],)
         assert b["osm"]["elements"]
         L = b["elevation"].get("lidar")
         assert L or b["elevation"].get("tiles"), s["id"]
