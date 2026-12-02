@@ -4,6 +4,7 @@
 // from the site bundle and all screen only.
 import { EVIDENCE } from './palettes.js';
 import { SW_COLOURS, legendRows } from './surface-water-math.js';
+import { ALL, MEDIUM_COLOURS, mediaOptions, pollutantOptions, scaleNote } from './pollution-pins-math.js';
 
 // Strings the extras use (keys of data/i18n); the offline viewer carries them resolved.
 export const EXTRAS_KEYS = ['preview.why', 'context.layer', 'context.layer.why', 'energy.layer', 'energy.layer.why', 'geology.view',
@@ -35,7 +36,8 @@ export function wireWhy(root) {
 // treeSlot: where the tree-height slider goes (the studio's Model fieldset), else the Trees row.
 export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag, seed, text, onChange = () => {}, treeSlot = null, context = null, bbox = null, relief = null,
   contextSlot = null, contextView = null, onContextView = () => {}, labels = false, onLabels = () => {},
-  water = null, waterLayers = null, supplyOn = false, runoffOn = false, runoffOpacity = null, onWater = () => {} }) {
+  water = null, waterLayers = null, supplyOn = false, runoffOn = false, runoffOpacity = null, onWater = () => {},
+  pollution = null, pollutionLayers = null, spriOn = false, spriSelection = null, spriLabels = true, onPollution = () => {} }) {
   treeSlot?.querySelector('[data-tree-factor]')?.parentElement.remove();   // a rebuild: drop the last model's slider
   const pc = scene.setProps(props, { grid, heights, zExag, seed });
   // Turbines, pylons and lines have no rows of their own: the electricity
@@ -130,6 +132,53 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     const r = li.querySelector('[data-runoff-opacity]');
     r.oninput = () => { scene.setSurfaceWaterOpacity(+r.value); r.nextElementSibling.textContent = `${Math.round(r.value * 100)}%`; };
   }
+  // SPRI pins (REPORTED; screen only, off by default), with a year, pollutant
+  // and medium picker and a labels toggle. Every site with a pollution section
+  // has the row, so a site with no SPRI site near it can say so in the caption.
+  ul.querySelector('[data-pollution="spri"]')?.closest('li').remove();
+  const sp = pollution?.spri, spL = (pollutionLayers || []).find(l => l.id === 'spri');
+  let spri = null;
+  if (sp && spL) {
+    const colours = { ...MEDIUM_COLOURS, ...(spL.medium_colours || {}) };
+    spri = scene.setPollutionPins(sp, { grid, heights, on: !!spriOn, colours, selection: spriSelection || undefined });
+    const li = document.createElement('li'), n = sp.sites?.length || 0;
+    const swatch = `background:radial-gradient(circle at 50% 50%,${colours.Air} 0 45%,transparent 46%);outline:1.5px solid ${EVIDENCE.coal};outline-offset:-1.5px`;
+    li.innerHTML = `<label class="check"><input type="checkbox"${spriOn ? ' checked' : ''} data-pollution="spri"><span class="swatch" style="${swatch}"></span>${spL.name} (${n || 'none near'})${whyButton(text('preview.why'))}</label>
+      ${spri ? `<div class="spri-controls" data-spri-controls${spriOn ? '' : ' hidden'}>
+        <label for="spri-year">Year</label><select id="spri-year" data-spri-year>${spri.years.map(y => `<option value="${y}">${y}</option>`).join('')}</select>
+        <label for="spri-pollutant">Pollutant</label><select id="spri-pollutant" data-spri-pollutant></select>
+        <div class="spri-media" role="radiogroup" aria-label="Medium" data-spri-media></div>
+        <label class="check" style="grid-column:1/-1"><input type="checkbox"${spriLabels ? ' checked' : ''} data-spri-labels>Pin labels</label>
+        <div class="spri-scale" data-spri-scale></div></div>` : ''}
+      ${whyBox(`<p>${spL.why}</p>`)}`;
+    ul.append(li);
+    const box = li.querySelector('[data-pollution]'), ctl = li.querySelector('[data-spri-controls]');
+    box.onchange = e => { scene.showPollutionPins(e.target.checked); if (ctl) ctl.hidden = !e.target.checked; onPollution(); onChange(); };
+    if (spri && ctl) {
+      const yEl = ctl.querySelector('[data-spri-year]'), pEl = ctl.querySelector('[data-spri-pollutant]'), mEl = ctl.querySelector('[data-spri-media]');
+      let sel = { ...spri.selection };
+      const fill = () => {
+        if (!spri.years.includes(sel.year)) sel.year = spri.years[0];
+        yEl.value = String(sel.year);
+        const media = mediaOptions(sp, sel.year);
+        if (sel.medium !== ALL && !media.includes(sel.medium)) sel.medium = ALL;
+        mEl.innerHTML = [ALL, ...media].map(m => `<label class="check"><input type="radio" name="spri-medium" value="${m}"${m === sel.medium ? ' checked' : ''}>${m === ALL ? 'All media' : `<span class="dot" style="background:${colours[m]}"></span>${m}`}</label>`).join('');
+        const opts = pollutantOptions(sp, sel.year, sel.medium);
+        if (sel.pollutant !== ALL && !opts.some(o => o.pollutant === sel.pollutant)) sel.pollutant = ALL;
+        pEl.innerHTML = `<option value="${ALL}">All pollutants (number reported)</option>` + opts.map(o => `<option value="${o.pollutant.replace(/"/g, '&quot;')}">${o.pollutant} (${o.sites} site${o.sites === 1 ? '' : 's'})</option>`).join('');
+        pEl.value = sel.pollutant;
+        ctl.querySelector('[data-spri-scale]').textContent = scaleNote(sel);
+        li.dataset.assumed = `${scaleNote(sel)} Buffer: ${+(sp.buffer_m / 1000).toFixed(1)} km beyond the model edge; sites beyond the model are drawn at the edge on the bearing to the site.`;
+        for (const r of mEl.querySelectorAll('input')) r.onchange = () => apply({ medium: r.value });
+      };
+      const apply = next => { sel = { ...sel, ...next }; fill(); scene.selectPollution(sel); onPollution(); onChange(); };
+      yEl.onchange = () => apply({ year: +yEl.value });
+      pEl.onchange = () => apply({ pollutant: pEl.value });
+      ctl.querySelector('[data-spri-labels]').onchange = e => { scene.setPollutionLabels(e.target.checked); onPollution(); };
+      scene.setPollutionLabels(spriLabels);
+      fill(); scene.selectPollution(sel);
+    }
+  }
   // Context views (never printed): one at a time, all three options visible.
   //   Terrain: the land, routes, water, buildings and names round the model;
   //   Electricity Grid: pylons, poles and lines only, the model's edge giving way to the background;
@@ -184,7 +233,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     li.querySelector('[data-labels]').onchange = e => { scene.showLabels(e.target.checked); onLabels(e.target.checked); onChange(); };
   }
   wireWhy(ul);
-  return { props: pc, pits: pitCounts, context: ctx, supply, runoff, setContextView: v => setView(v) };
+  return { props: pc, pits: pitCounts, context: ctx, supply, runoff, spri, setContextView: v => setView(v) };
 }
 
 // The scale bar's row in the layer list (on by default; screen only, as the bar).

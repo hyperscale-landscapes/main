@@ -203,3 +203,28 @@ footer.site .logos > img { width: 100%; max-width: 14rem; height: auto; }
 #geology-slot fieldset { border: 0; padding: 0; margin: .5rem 0 0; }
 #geology-slot fieldset > legend { display: none; }
 .geo-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0 2rem; }
+
+/* SPRI pin card (pollution brief, Stage 2): over the model, screen only. */
+.pin-card { position: absolute; z-index: 4; width: 330px; max-height: 70%; overflow: auto; background: var(--paper, #fff); color: var(--ink);
+  border: 1.5px solid var(--ink); padding: .6rem .7rem .5rem; font: 12px/1.35 Inter, system-ui, sans-serif; pointer-events: none; }
+.pin-card.sticky { pointer-events: auto; }
+.pin-card h4 { margin: .15rem 0 .1rem; font-size: 14px; font-weight: 700; }
+.pin-card p { margin: .2rem 0; }
+.pin-card dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem .5rem; margin: .4rem 0; }
+.pin-card dt { color: var(--grey); }
+.pin-card dd { margin: 0; }
+.pin-card table { width: 100%; border-collapse: collapse; margin: .4rem 0; }
+.pin-card th, .pin-card td { text-align: left; padding: .1rem .25rem; border-bottom: 1px solid var(--faint, #ddd); vertical-align: top; }
+.pin-card td.num { text-align: right; white-space: nowrap; }
+.pin-card tr.sel td { font-weight: 700; }
+.pin-card .dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; border: 1px solid var(--ink); margin-right: .3rem; vertical-align: -1px; }
+.pin-card .muted { color: var(--grey); }
+.pin-card-label { font-size: 10px; letter-spacing: .06em; color: var(--grey); }
+.pin-card-note { color: var(--grey); border-top: 1px solid var(--faint, #ddd); padding-top: .3rem; }
+.pin-card-close { position: absolute; top: .2rem; right: .35rem; border: 0; background: none; font: 18px/1 Inter, sans-serif; cursor: pointer; color: var(--ink); }
+.pin-card .spark svg { display: block; }
+.spri-controls { display: grid; grid-template-columns: auto 1fr; gap: .25rem .5rem; margin: .3rem 0 .2rem 1.6rem; font-size: .85em; align-items: center; }
+.spri-controls select { font: inherit; max-width: 100%; }
+.spri-controls .spri-media { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .2rem .6rem; }
+.spri-controls .dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; border: 1px solid var(--ink); margin-right: .25rem; vertical-align: -1px; }
+.spri-controls .spri-scale { grid-column: 1 / -1; color: var(--grey); }

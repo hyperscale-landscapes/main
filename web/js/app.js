@@ -17,9 +17,16 @@ import { mountExtras, mountScaleRow, EXTRAS_KEYS, whyButton, whyBox, wireWhy, co
 import { legendModel, subsurfaceCounts } from './scene/subsurface-info.js';
 import { supplyCaption } from './scene/water-supply-math.js';
 import { surfaceCaption } from './scene/surface-water-math.js';
+import { spriCaption, ALL as SPRI_ALL } from './scene/pollution-pins-math.js';
 // The water layers shown, for the URL ('supply', 'runoff', 'supply,runoff' or '').
 const waterView = () => [scene.supplyOn && 'supply', scene.runoffOn && 'runoff'].filter(Boolean).join(',');
-import { contourCanvas } from './scene/contours.js';
+// The SPRI pins shown, for the URL (urlstate.spriParam); the year only when it is not the latest.
+const spriView = () => {
+  const sel = scene?.spriSelection, sec = state.bundle?.pollution?.spri;
+  if (!scene?.spriOn) return null;
+  if (!sel) return { on: true };
+  return { on: true, year: sel.year === sec?.latest_year ? undefined : sel.year, medium: sel.medium, pollutant: sel.pollutant, labels: scene.spriLabelsOn };
+};import { contourCanvas } from './scene/contours.js';
 import { SURFACES, imageryCanvas } from './data/imagery.js';
 import { mountStudio, geologyNote, lookNote } from './scene/studio.js';
 import { PALETTES, EVIDENCE } from './scene/palettes.js';
@@ -49,7 +56,7 @@ const writeUrl = urlWriter(() => {
   const v = { site: state.site ? $('site-select').value || null : null };
   if (scene) {
     const a = scene.cameraAngles();
-    Object.assign(v, { style: scene.view.look, az: a.az, el: a.el, ctx: state.ctxView, labels: scene.labelsOn, dc: state.dcPlan ? !!state.dcOn : undefined, water: waterView() });
+    Object.assign(v, { style: scene.view.look, az: a.az, el: a.el, ctx: state.ctxView, labels: scene.labelsOn, dc: state.dcPlan ? !!state.dcOn : undefined, water: waterView(), spri: spriView() });
   }
   return v;
 });
@@ -109,6 +116,16 @@ const waterLegend = () => {
   const w = state.bundle?.water;
   return [supplyCaption(w?.supply_catchments, scene.supplyOn), surfaceCaption(w?.surface_water, scene.runoffOn)].filter(Boolean).join(' ') || null;
 };
+// The SPRI pins' starting state: a shared link's, else what is on screen now (a rebuild keeps it).
+function spriStart() {
+  const v = pendingView ? pendingView.spri : spriView();
+  if (!v) return { spriOn: false };
+  const sel = { year: v.year, medium: v.medium || SPRI_ALL, pollutant: v.pollutant || SPRI_ALL };
+  if (sel.year == null) delete sel.year;
+  return { spriOn: true, spriSelection: sel, spriLabels: v.labels !== false };
+}
+// The pollution layers' caption lines, while shown (generated from the bundle).
+const pollutionLegend = () => spriCaption(state.bundle?.pollution?.spri, scene?.spriSelection, !!scene?.spriOn);
 // The proposed data centre's caption line, while it is shown.
 const dcCaption = ({ inPrint = state.dcPrint } = {}) => (state.dcOn && state.dcPlan && state.massing
   ? dcCaptionLine(state.massing, state.dcPlan, { zExag: state.model?.opts.zExag, inPrint: inPrint && state.dcPlan.items.length > 0 }) : null);
@@ -291,7 +308,9 @@ function showPreview() {
     labels: pendingView?.labels ?? scene.labelsOn, onLabels: () => writeUrl(),
     water: state.bundle?.water || null, waterLayers: state.layers.water?.sublayers || null,
     supplyOn: (pendingView?.water ?? waterView()).split(',').includes('supply'),
-    runoffOn: (pendingView?.water ?? waterView()).split(',').includes('runoff'), runoffOpacity: scene.runoffOpacity, onWater: () => writeUrl() });
+    runoffOn: (pendingView?.water ?? waterView()).split(',').includes('runoff'), runoffOpacity: scene.runoffOpacity, onWater: () => writeUrl(),
+    pollution: state.bundle?.pollution || null, pollutionLayers: state.layers.pollution?.sublayers || null,
+    ...spriStart(), onPollution: () => writeUrl() });
   state.ctxView = contextViewValue();
   mountScaleRow(ul, scene, { text: t });
   showWaterDownloads();
@@ -395,7 +414,7 @@ function sourcesText(withWater = true) {
   const sat = SURFACES[state.surface]?.attribution, w = state.bundle?.water;
   // screen only (print files use their own fixed sources): the water layers, while shown
   // (the offline viewer adds these itself, as its layers are switched)
-  const water = withWater ? [scene?.supplyOn && w?.supply_catchments?.attribution, scene?.runoffOn && w?.surface_water?.attribution] : [];
+  const water = withWater ? [scene?.supplyOn && w?.supply_catchments?.attribution, scene?.runoffOn && w?.surface_water?.attribution, scene?.spriOn && state.bundle?.pollution?.spri?.attribution] : [];
   return [elevAttr(), `Map data ${OSM_ATTR}`, sat, ...water].filter(Boolean).join('; ');
 }
 function printColourMap() {
@@ -412,6 +431,7 @@ function refreshCaption() {
     + (scene && geologyNote(scene) ? ` ${geologyNote(scene)}. ${geologyCounts()}` : '')
     + (dcCaption() ? ` ${dcCaption()}` : '')
     + (scene && waterLegend() ? ` ${waterLegend()}` : '')
+    + (scene && pollutionLegend() ? ` ${pollutionLegend()}` : '')
     + (state.dcPrint && state.dcPlan?.items.length ? ` ${t('dc.print.note')}` : '');
 }
 

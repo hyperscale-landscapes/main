@@ -20,6 +20,7 @@ import { createGeology } from './geology.js';
 import { createPits } from './pits.js';
 import { createWaterSupply } from './water-supply.js';
 import { createSurfaceWater } from './surface-water.js';
+import { createPollutionPins } from './pollution-pins.js';
 import { smoothTerrain, gridMesh, liftWalls, borderEdges } from './screenterrain.js';
 import { paintCarto, paintWater, recolourData, heightMetres, seaCanvas, hazeRange, glyphPoints } from './carto.js';
 import { reliefCanvas } from './contours.js';
@@ -197,6 +198,7 @@ export function createScene(container) {
     updateScaleBar();
     if (pits) pits.layout(camera, renderer.getSize(drawSize), inner);
     if (supply && supplyOn) supply.layout(camera, renderer.getSize(drawSize), inner);
+    if (spri && spriOn) spri.layout(camera, renderer.getSize(drawSize), inner);
     if (apron && apron.root.visible && apronOn) apron.layout(camera, renderer.getSize(drawSize), ctxInner, H);
     if (dc && dcOn) dc.layout(camera, renderer.getSize(drawSize));
     if (scene.fog) {               // haze follows the camera (live view, grabs and every turntable frame)
@@ -204,7 +206,7 @@ export function createScene(container) {
     }
     renderer.render(scene, camera);
     const inked = stylisedLook(view.look) && view.ink && lookDef(view.look).inkPass !== false;
-    if (inked) ink.render(scene, camera, { hide: [ground, ...[...INKLESS, ...(painted() ? [] : POWER_AREA_MESHES)].map(id => meshes[id]).filter(Boolean), ...(props?.parts.lines || []), ...(props?.parts.trees || []), ...(pits ? [pits.group] : []), ...(supply ? [supply.group] : []), ...(dc ? [dc.group] : []), ...(apron ? apron.inkHide : [])], joinApron: !!apron && (apronOn || energyOn) && apron.root.visible });
+    if (inked) ink.render(scene, camera, { hide: [ground, ...[...INKLESS, ...(painted() ? [] : POWER_AREA_MESHES)].map(id => meshes[id]).filter(Boolean), ...(props?.parts.lines || []), ...(props?.parts.trees || []), ...(pits ? [pits.group] : []), ...(supply ? [supply.group] : []), ...(spri ? [spri.group] : []), ...(dc ? [dc.group] : []), ...(apron ? apron.inkHide : [])], joinApron: !!apron && (apronOn || energyOn) && apron.root.visible });
     if (inked && dc && dcOn) redrawDatacentre();
   }
 
@@ -220,6 +222,7 @@ export function createScene(container) {
   let pits = null, pitsOn = true, pitsMeta = {};   // pits on the surface (setPits)
   let runoff = null, runoffOn = false;             // SEPA surface-water extents (setSurfaceWater; off by default)
   let supply = null, supplyOn = false;             // Scottish Water supply catchments (setWaterSupply; off by default)
+  let spri = null, spriOn = false;                 // SPRI pins (setPollutionPins; off by default)
   let propsSection = null;     // the bundle's props, for crowns and glyphs
   // Carto looks (Anthropogenic): built on first use per model, then cached.
   let screenT = null;          // { T, mesh, border, wallOrig, wallLift, stats }
@@ -809,6 +812,7 @@ export function createScene(container) {
     geology?.dispose(); geology = null;
     pits?.dispose(); pits = null;
     supply?.dispose(); supply = null;
+    spri?.dispose(); spri = null; hidePinCard();
     runoff = null;
     apron?.dispose(); apron = null; apronEdge = null;
     vectors = vec; modelSize = { Wmm: grid.Wmm, Hmm: grid.Hmm, mmPerM: grid.mmPerM };
@@ -1057,6 +1061,62 @@ export function createScene(container) {
   }
   function showSurfaceWater(on) { runoffOn = !!on; repaintDrapes(); }
   function setSurfaceWaterOpacity(v) { if (!runoff) return; runoff.setOpacity(v); if (runoffOn) repaintDrapes(); }
+  // ---- SPRI pins (pollution brief, Stage 2; screen only) ----
+  function setPollutionPins(sec, { grid, heights, on = spriOn, colours, selection } = {}) {
+    spri?.dispose(); spri = null; hidePinCard();
+    const terr = meshes.terrain;
+    if (sec && terr) {
+      spri = createPollutionPins({ sec, grid, heights, terrain: terr.geometry.attributes.position.array, ink: PALETTES.field.ink, colours });
+      if (spri) { inner.add(spri.group); if (selection) spri.select(selection); }
+    }
+    spriOn = !!on; spri?.setVisible(spriOn);
+    return spri ? { ...spri.counts, years: spri.years, selection: spri.selection } : null;
+  }
+  function showPollutionPins(on) { spriOn = !!on; spri?.setVisible(spriOn); if (!spriOn) hidePinCard(); }
+  function selectPollution(sel) { if (!spri) return; spri.select(sel); if (pinCardPin) showPinCard(pinCardPin, pinCardAt, pinCardSticky); }
+  function setPollutionLabels(on) { spri?.setLabels(on); }
+  // The pin card: shown while the pointer is over a head; a click keeps it open.
+  const pinCard = document.createElement('div');
+  pinCard.className = 'pin-card'; pinCard.hidden = true;
+  container.appendChild(pinCard);
+  let pinCardPin = null, pinCardAt = null, pinCardSticky = false;
+  function showPinCard(pin, at, sticky) {
+    pinCardPin = pin; pinCardAt = at; pinCardSticky = sticky;
+    pinCard.innerHTML = (sticky ? '<button type="button" class="pin-card-close" aria-label="Close">×</button>' : '') + spri.card(pin);
+    pinCard.hidden = false; pinCard.classList.toggle('sticky', sticky);
+    const W = container.clientWidth, H = container.clientHeight, w = pinCard.offsetWidth, h = pinCard.offsetHeight;
+    pinCard.style.left = `${Math.max(8, Math.min(W - w - 8, at.x + 16))}px`;
+    pinCard.style.top = `${Math.max(8, Math.min(H - h - 8, at.y - h / 2))}px`;
+    pinCard.querySelector('.pin-card-close')?.addEventListener('click', hidePinCard);
+  }
+  function hidePinCard() { pinCard.hidden = true; pinCardPin = null; pinCardSticky = false; }
+  const pinRay = new THREE.Raycaster(), pinNdc = new THREE.Vector2();
+  function pinAt(e) {
+    if (!spri || !spriOn) return null;
+    const r = renderer.domElement.getBoundingClientRect();
+    pinNdc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    pinRay.setFromCamera(pinNdc, camera);
+    return { pin: spri.pick(pinRay), at: { x: e.clientX - r.left, y: e.clientY - r.top } };
+  }
+  let pinMoveQueued = null;
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (!spri || !spriOn || pinCardSticky || e.buttons) return;
+    if (pinMoveQueued) { pinMoveQueued = e; return; }
+    pinMoveQueued = e;
+    requestAnimationFrame(() => {
+      const h = pinAt(pinMoveQueued); pinMoveQueued = null;
+      if (h?.pin) { renderer.domElement.style.cursor = 'pointer'; if (h.pin !== pinCardPin) showPinCard(h.pin, h.at, false); }
+      else { renderer.domElement.style.cursor = ''; if (pinCardPin) hidePinCard(); }
+    });
+  });
+  let pinDown = null;
+  renderer.domElement.addEventListener('pointerdown', e => { pinDown = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener('click', e => {
+    if (!pinDown || Math.hypot(e.clientX - pinDown[0], e.clientY - pinDown[1]) > 4) return;   // a drag, not a click
+    const h = pinAt(e);
+    if (h?.pin) showPinCard(h.pin, h.at, true); else if (pinCardSticky) hidePinCard();
+  });
+
   function showWaterSupply(on) { supplyOn = !!on; supply?.setVisible(supplyOn); repaintDrapes(); }
   function showBoundary(on) { boundaryOn = !!on; if (painted() || cartoActive()) paintField(); }
   function showGeology(on) { geologyOn = !!on; refreshVisibility(); }
@@ -1252,7 +1312,7 @@ export function createScene(container) {
   return { renderer, scene, camera, controls, view, meshes, focalMm, setContext, showContext, showEnergy, showLabels, get labelsOn() { return labelsOn; }, contextInfo, showScaleBar, get scaleBarOn() { return scaleOn; }, get apron() { return apron; }, setModel, setDrape, setLook, setVisible, setView, setSpin,
     cameraAngles, setCameraAngles, setInkWidth, setBrushwork,
     setSun, setFov, setHeightScale, setBackground, setPrintColours, setScreenColours, setShadow, grab,
-    pause, resume, renderAt, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, setWaterSupply, showWaterSupply, get supplyOn() { return supplyOn; }, setSurfaceWater, showSurfaceWater, setSurfaceWaterOpacity, get runoffOn() { return runoffOn; }, get runoffOpacity() { return runoff?.opacity ?? null; }, get datacentreOn() { return dcOn; } };
+    pause, resume, renderAt, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, setWaterSupply, showWaterSupply, get supplyOn() { return supplyOn; }, setSurfaceWater, showSurfaceWater, setSurfaceWaterOpacity, get runoffOn() { return runoffOn; }, setPollutionPins, showPollutionPins, selectPollution, setPollutionLabels, get spriOn() { return spriOn; }, get spriSelection() { return spri?.selection ?? null; }, get spriLabelsOn() { return spri?.labelsOn ?? true; }, get runoffOpacity() { return runoff?.opacity ?? null; }, get datacentreOn() { return dcOn; } };
 }
 
 // Separate wall triangles (|normal z| small) from the top cap and the

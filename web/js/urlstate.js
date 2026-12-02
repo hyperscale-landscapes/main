@@ -1,6 +1,7 @@
 // Shareable view state in the page URL:
 //   ?site=<id>&style=guthrie|field|anthropogenic&az=<deg>&el=<deg>&ctx=landscape|energy|landscape,energy|geology&labels=1&dc=0&water=supply
 // (water: the water layers shown, off by default: supply = Scottish Water supply catchments, runoff = SEPA surface-water extents)
+// (spri: the SPRI pins shown, off by default: spri=1, or spri=<year>~<medium>~<pollutant>[~nolabels] for another selection)
 // (ctx: the context view; labels=1: labels shown, off by default; dc=0: the proposed data centre hidden; it is shown by default where the planning record has it)
 // (style=mossmorran, from links made before that look was retired, opens as guthrie)
 // az and el are the CAMERA's angles as seen from the model's centre: az is
@@ -40,6 +41,7 @@ export function parseView(search) {
   if (p.get('dc') === '1') out.dc = true;
   else if (p.get('dc') === '0') out.dc = false;
   if (p.has('water')) out.water = WATER_LAYERS.filter(w => p.get('water').split(',').includes(w)).join(',');
+  if (p.has('spri')) { const v = parseSpri(p.get('spri')); if (v) out.spri = v; }
   return out;
 }
 
@@ -47,11 +49,12 @@ export function parseView(search) {
 // A key set to null or undefined is removed.
 export function viewSearch(search, view) {
   const p = new URLSearchParams(search);
-  for (const k of ['site', 'style', 'az', 'el', 'ctx', 'labels', 'dc', 'water']) {
+  for (const k of ['site', 'style', 'az', 'el', 'ctx', 'labels', 'dc', 'water', 'spri']) {
     if (!(k in view)) continue;
     const v = view[k];
     if (k === 'labels') { if (v === true) p.set(k, '1'); else p.delete(k); continue; }
     if (k === 'water') { const w = WATER_LAYERS.filter(x => String(v || '').split(',').includes(x)).join(','); if (w) p.set(k, w); else p.delete(k); continue; }
+    if (k === 'spri') { const w = spriParam(v); if (w) p.set(k, w); else p.delete(k); continue; }
     if (k === 'dc') { if (v === false) p.set(k, '0'); else p.delete(k); continue; }   // on by default: only dc=0 is written
     if (v === null || v === undefined || (typeof v === 'number' && !Number.isFinite(v))) { p.delete(k); continue; }
     if (k === 'az') p.set(k, String(Math.round(((v % 360) + 360) % 360)));
@@ -77,4 +80,25 @@ export function urlWriter(get, ms = 300) {
     if (timer) return;
     timer = setTimeout(write, Math.max(0, ms - (Date.now() - last)));
   };
+}
+
+// The SPRI pins in the URL. { on, year, medium, pollutant, labels } <-> '1' or
+// 'year~medium~pollutant[~nolabels]' (medium and pollutant 'all' for all);
+// null when the pins are off. The year is omitted (empty) for the default.
+export function spriParam(v) {
+  if (!v || !v.on) return null;
+  const parts = [v.year ?? '', v.medium ?? 'all', v.pollutant ?? 'all'];
+  if (v.labels === false) parts.push('nolabels');
+  const s = parts.join('~');
+  return s === '~all~all' ? '1' : s;
+}
+export function parseSpri(s) {
+  if (s == null || s === '0' || s === '') return null;
+  if (s === '1') return { on: true };
+  const [y, medium = 'all', pollutant = 'all', flag] = String(s).split('~');
+  const year = /^\d{4}$/.test(y) ? +y : undefined;
+  const out = { on: true, medium: medium.slice(0, 40), pollutant: pollutant.slice(0, 120) };
+  if (year) out.year = year;
+  if (flag === 'nolabels') out.labels = false;
+  return out;
 }
