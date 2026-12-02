@@ -115,9 +115,10 @@ export function createScene(container) {
     clampCamera();
   }
   controls.addEventListener('change', clampTarget);
-  // Arrow keys, once the view has focus (a click or Tab): left and right turn
-  // the camera round the model, up and down raise and lower it; with Shift
-  // they move it across the model instead. Held keys repeat.
+  // Arrow keys, once the view has focus (a click or Tab): they move the view
+  // left, right, up and down the screen, across the model; with Shift, left and
+  // right turn the camera round the model and up and down raise and lower it.
+  // Held keys repeat.
   const KEY_TURN_DEG = 4, KEY_MOVE = 0.04;     // degrees per press; share of the view distance per press
   renderer.domElement.tabIndex = 0;
   renderer.domElement.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown');
@@ -127,14 +128,17 @@ export function createScene(container) {
     e.preventDefault();
     keyNudge(dir[0], dir[1], e.shiftKey);
   });
-  function keyNudge(dx, dy, move = false) {
+  function keyNudge(dx, dy, turn = false) {
     const off = camera.position.clone().sub(controls.target);
-    if (move) {
-      // pan along the ground: right as seen on screen, and forward (away from the camera)
+    if (!turn) {
+      // pan along the ground: right and up as seen on screen (the camera's
+      // right and up axes laid flat, so it also works looking straight down)
       const d = off.length() * KEY_MOVE;
       const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
-      const fwd = off.clone().setY(0).normalize().negate();
-      const step = right.multiplyScalar(dx * d).add(fwd.multiplyScalar(dy * d));
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).setY(0);
+      if (up.lengthSq() < 1e-8) up.copy(off).setY(0).negate();
+      up.normalize();
+      const step = right.multiplyScalar(dx * d).add(up.multiplyScalar(dy * d));
       controls.target.add(step); camera.position.add(step);
     } else {
       const sph = new THREE.Spherical().setFromVector3(off), rad = THREE.MathUtils.degToRad(KEY_TURN_DEG);

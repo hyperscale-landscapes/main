@@ -159,7 +159,7 @@ $('attr').textContent = sources();
 // ---- keys (as in the Mossmorran viewer): H hide panel, C clean view, P save PNG
 addEventListener('keydown', e => {
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
-  // arrows turn (Shift: move) the camera; the focused canvas handles them itself
+  // arrows move (Shift: turn) the camera; the focused canvas handles them itself
   const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
   if (arrow && !['BUTTON', 'CANVAS'].includes(e.target.tagName) && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); scene.keyNudge(arrow[0], arrow[1], e.shiftKey); return; }
   const k = e.key.toLowerCase();
