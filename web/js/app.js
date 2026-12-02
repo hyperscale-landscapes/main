@@ -362,10 +362,11 @@ function mountDatacentre(model, opts) {
   }
 }
 
-// A layer as the screen names it. The print's Power layer is three rows on
-// screen (JC 26 Nov 2026): Electricity Generation, Storage and Transmission,
-// each in the power colour; layers.json keeps "Power" for the print files.
-const ELECTRICITY = ['generation', 'storage', 'transmission'];
+// A layer as the screen names it. The print's Power layer is four rows on
+// screen (JC 26 Nov 2026; substations apart, JC 2 Dec 2026): Electricity
+// Generation, Storage, Substations and Transmission, each in the power colour;
+// layers.json keeps "Power" for the print files.
+const ELECTRICITY = ['generation', 'storage', 'substations', 'transmission'];
 function screenLayer(id) {
   if (ELECTRICITY.includes(id)) {
     const P = state.layers.power;

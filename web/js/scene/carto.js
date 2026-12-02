@@ -130,7 +130,7 @@ export function crownPlan({ woods = [], rows = [], trees = null, C, mmPerM, Wmm,
 //   recolours it), recolourMap (for landcover), relief: canvas or null,
 //   sea: canvas (alpha mask, north up) or null, vectors, Wmm, Hmm, mmPerM,
 //   C: the carto palette, ink, trees (decoded) or null, seed,
-//   show: { brushwork, relief, crowns, water, roads, rail, residues, buildings, receptors, generation, storage, transmission } }
+//   show: { brushwork, relief, crowns, water, roads, rail, residues, buildings, receptors, generation, storage, substations, transmission } }
 export function paintCarto(canvas, o) {
   const t0 = performance.now();
   const { C, vectors: V = {}, Wmm, Hmm, mmPerM, ink, show = {} } = o;

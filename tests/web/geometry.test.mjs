@@ -1,7 +1,7 @@
 // Node tests for the browser geometry (run: node --test tests/web).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slabFromMask, extrude, concat, clipRing } from '../../web/js/geom/model.js';
+import { slabFromMask, extrude, concat, clipRing, powerGroup, POWER_GROUPS } from '../../web/js/geom/model.js';
 import { classify, status } from '../../web/js/data/overpass.js';
 
 // Watertight = every edge used exactly twice, once in each direction.
@@ -84,4 +84,13 @@ test('clipRing splits an outline that leaves the margin and comes back', () => {
     assert.ok(watertight(extrude([r], 0, 1)));
   }
   assert.equal(clipRing([[0, 0], [0.5, 0], [0.5, 0.5]], 1, 1, 10, 10).length, 0);
+});
+
+test('power kinds fall into the screen electricity groups; substations apart from transmission', () => {
+  assert.deepEqual(POWER_GROUPS, ['generation', 'storage', 'substations', 'transmission']);
+  const g = k => powerGroup(k);
+  assert.equal(g('generator:wind'), 'generation'); assert.equal(g('plant:solar'), 'generation');
+  assert.equal(g('battery'), 'storage');
+  for (const k of ['substation', 'transformer', 'switch', 'converter', 'compensator']) assert.equal(g(k), 'substations', k);
+  for (const k of ['line', 'minor_line', 'cable', 'tower', 'pole', 'portal']) assert.equal(g(k), 'transmission', k);
 });

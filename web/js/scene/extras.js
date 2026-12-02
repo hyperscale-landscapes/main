@@ -7,7 +7,7 @@ import { SW_COLOURS, legendRows } from './surface-water-math.js';
 
 // Strings the extras use (keys of data/i18n); the offline viewer carries them resolved.
 export const EXTRAS_KEYS = ['preview.why', 'context.layer', 'context.layer.why', 'energy.layer', 'energy.layer.why', 'geology.view',
-  'views.title', 'layer.labels', 'layer.labels.why', 'pits.quarries', 'pits.quarries.why', 'layer.scale', 'layer.scale.why', 'layer.generation', 'layer.generation.why', 'layer.transmission', 'layer.transmission.why', 'layer.power.print', 'props.trees', 'props.trees.why', 'props.trees.height', 'props.turbines', 'props.turbines.why',
+  'views.title', 'layer.labels', 'layer.labels.why', 'pits.quarries', 'pits.quarries.why', 'layer.scale', 'layer.scale.why', 'layer.generation', 'layer.generation.why', 'layer.substations', 'layer.substations.why', 'layer.transmission', 'layer.transmission.why', 'layer.power.print', 'props.trees', 'props.trees.why', 'props.trees.height', 'props.turbines', 'props.turbines.why',
   'props.pylons', 'props.pylons.why', 'pits.coal', 'pits.coal.why', 'pits.unknown', 'pits.unknown.why', 'pits.quarry', 'pits.quarry.why'];
 
 // ul: the layer list; props / subsurface: the bundle's sections (or null);
@@ -49,8 +49,8 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
       row = document.createElement('li');
       row.innerHTML = `<label class="check"><input type="checkbox" checked data-layer="${group}"><span class="swatch" data-swatch="power" data-screen="#E69F00" style="background:#E69F00"></span>${text(`layer.${group}`)}${whyButton(text('preview.why'))}</label>
         ${whyBox(`<p>${text(`layer.${group}.why`)} ${text('layer.power.print')}</p>`)}`;
-      const after = group === 'generation' ? null : ul.querySelector('input[data-layer="storage"], input[data-layer="generation"]')?.closest('li');
-      const before = ul.querySelector('input[data-layer="storage"], input[data-layer="transmission"], input[data-layer="residues"]')?.closest('li');
+      const after = group === 'generation' ? null : [...ul.querySelectorAll('input[data-layer="generation"], input[data-layer="storage"], input[data-layer="substations"]')].at(-1)?.closest('li');
+      const before = ul.querySelector('input[data-layer="storage"], input[data-layer="substations"], input[data-layer="transmission"], input[data-layer="residues"]')?.closest('li');
       if (after) after.after(row); else if (before) before.before(row); else ul.append(row);
       row.querySelector('input').onchange = e => scene.setVisible(group, e.target.checked);
     }

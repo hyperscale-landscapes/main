@@ -64,7 +64,7 @@ const SCREEN_OF = { powerGen: 'power', powerStore: 'power', powerGrid: 'power', 
   waterAreas: 'water', waterLines: 'water' };
 // The power meshes on screen, by electricity group (JC 26 Nov 2026): each
 // group has its own layer row. They stand in for the print's single Power mesh.
-const POWER_GROUP_OF = { powerGen: 'generation', powerStore: 'storage', powerGrid: 'transmission', powerLines: 'transmission', genPegs: 'generation', gridPegs: 'transmission' };
+const POWER_GROUP_OF = { powerGen: 'generation', powerStore: 'storage', powerSubs: 'substations', powerGrid: 'transmission', powerLines: 'transmission', genPegs: 'generation', gridPegs: 'transmission' };
 const POWER_AREA_MESHES = ['powerGen', 'powerStore', 'powerGrid', 'genPegs', 'gridPegs'];
 // Object IDs for the ink pass (1-15): a change of ID between neighbouring pixels is an edge.
 // Narrow waterways share the terrain's ID, so their stepped edges get no ink.
@@ -646,7 +646,7 @@ export function createScene(container) {
     const long = Math.min(C.drapePx, renderer.capabilities.maxTextureSize);
     const W = Wmm >= Hmm ? long : Math.round(long * Wmm / Hmm), H = Wmm >= Hmm ? Math.round(long * Hmm / Wmm) : long;
     const show = { brushwork: view.brushwork, relief: view.relief, crowns: view.crowns && propShown.trees !== false };
-    for (const k of ['water', 'roads', 'rail', 'residues', 'buildings', 'receptors', 'generation', 'storage', 'transmission']) show[k] = shown[k] !== false;
+    for (const k of ['water', 'roads', 'rail', 'residues', 'buildings', 'receptors', 'generation', 'storage', 'substations', 'transmission']) show[k] = shown[k] !== false;
     const key = JSON.stringify([view.look, W, H, drapeVersion, show, pits && pitsOn ? pits.shown : null, !!(dc && dcOn), boundaryOn, !!(supply && supplyOn), runoff && runoffOn ? runoff.opacity : null]);
     if (carto?.key === key) { if (!carto.tex) uploadCarto(); return carto.stats; }
     if (!carto || carto.canvas.width !== W || carto.canvas.height !== H) {
@@ -1069,17 +1069,17 @@ export function createScene(container) {
 
   function setVisible(id, on) {
     for (const k of [id, `${id}Disused`, `${id}-sides`, `${id}-base`]) shown[k] = on;
-    // Electricity, in three groups: Generation (with the wind turbines),
-    // Storage, and Transmission (with the pylons, poles and overhead lines:
-    // 3D props and the Anthropogenic glyphs). 'power' sets all three.
-    if (id === 'power') for (const g of ['generation', 'storage', 'transmission']) shown[g] = on;
+    // Electricity, in four groups: Generation (with the wind turbines),
+    // Storage, Substations, and Transmission (with the pylons, poles and
+    // overhead lines: 3D props and the Anthropogenic glyphs). 'power' sets all four.
+    if (id === 'power') for (const g of ['generation', 'storage', 'substations', 'transmission']) shown[g] = on;
     const propsOf = { generation: ['turbines'], transmission: ['pylons', 'lines'], power: ['turbines', 'pylons', 'lines'] }[id] || [];
     for (const k of propsOf) { propShown[k] = on; props?.setVisible(k, on); glyphs?.setVisible(k, on); }
     // "Soil sides" hides the side walls and the flat base. The steep faces are
     // ground (hiding them left holes in the land), so they stay.
     if (id === 'terrain-sides') shown['terrain-base'] = on;
     refreshVisibility();
-    if (['roads', 'rail', 'power', 'residues', 'generation', 'storage', 'transmission'].includes(id) && painted()) paintField();
+    if (['roads', 'rail', 'power', 'residues', 'generation', 'storage', 'substations', 'transmission'].includes(id) && painted()) paintField();
     else if (id === 'water' && waterPainted()) paintField();
     else if (['water', 'buildings', 'receptors'].includes(id) && cartoActive()) paintField();
   }

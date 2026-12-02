@@ -47,13 +47,16 @@ export const ROAD_PROFILES = {
 };
 const WATERWAY_WIDTHS = { river: 30, canal: 15, stream: 4, drain: 2, ditch: 2 };
 const POWER_AREAS = new Set(['substation', 'plant', 'generator', 'battery', 'switch', 'transformer', 'converter', 'compensator']);
-// The screen's three electricity groups (JC 26 Nov 2026), from a power
-// feature's kind (overpass.js classify): generation (generators and plants
-// by source: wind, solar, nuclear, hydro, ...), storage (batteries) and
-// transmission (lines, cables, pylons, poles, substations and the rest).
-// Screen only: the print keeps one Power layer.
-export const POWER_GROUPS = ['generation', 'storage', 'transmission'];
-export const powerGroup = kind => (kind === 'battery' ? 'storage' : /^(generator|plant)\b/.test(kind || '') ? 'generation' : 'transmission');
+// The screen's four electricity groups (JC 26 Nov 2026; substations apart
+// from transmission, JC 2 Dec 2026), from a power feature's kind (overpass.js
+// classify): generation (generators and plants by source: wind, solar,
+// nuclear, hydro, ...), storage (batteries), substations (substations and the
+// switching and transforming plant in them) and transmission (lines, cables,
+// pylons, poles and the rest). Screen only: the print keeps one Power layer.
+export const POWER_GROUPS = ['generation', 'storage', 'substations', 'transmission'];
+const SUBSTATION_KINDS = new Set(['substation', 'transformer', 'switch', 'switchgear', 'converter', 'compensator', 'busbar', 'bay']);
+export const powerGroup = kind => (kind === 'battery' ? 'storage' : /^(generator|plant)\b/.test(kind || '') ? 'generation'
+  : SUBSTATION_KINDS.has(kind) ? 'substations' : 'transmission');
 
 // ---------------------------------------------------------------------------
 // Grid
@@ -737,8 +740,8 @@ export function buildModel({ bbox, elev, osm, opts }) {
   }
   // Pegs apart from substations, so the 3D pylons and turbines (when the site
   // bundle has them) can stand in for them on screen.
-  // Power split into the screen's three groups: each power cell goes to the
-  // group whose shape drew it (generation, then storage, then transmission;
+  // Power split into the screen's four groups: each power cell goes to the
+  // group whose shape drew it (generation, then storage, then substations, then transmission;
   // the few cells added to close diagonal gaps go to transmission); the line
   // strips are transmission; pegs go with their pylon or turbine. The same
   // cells as the print's Power layer, in separate meshes.
@@ -749,13 +752,13 @@ export function buildModel({ bbox, elev, osm, opts }) {
   if (masks.power) for (let k = 0; k < masks.power.length; k++) {
     if (!masks.power[k]) continue;
     anyPower = true;
-    const id = groupOf.generation?.[k] ? 'generation' : groupOf.storage?.[k] ? 'storage' : 'transmission';
+    const id = groupOf.generation?.[k] ? 'generation' : groupOf.storage?.[k] ? 'storage' : groupOf.substations?.[k] ? 'substations' : 'transmission';
     split[id][k] = 1;
   }
   const pslab = m => m.some(Boolean) ? slabFromMask(grid, m, v => H.z[v] + MM.raise.power, v => H.z[v] - MM.bury) : null;
   const pegsOf = id => concat(pegMeshes.filter((m, i) => m && pegs[i].group === id));
   const screen = {
-    ...(anyPower ? { powerGen: pslab(split.generation), powerStore: pslab(split.storage), powerGrid: pslab(split.transmission) } : {}),
+    ...(anyPower ? { powerGen: pslab(split.generation), powerStore: pslab(split.storage), powerSubs: pslab(split.substations), powerGrid: pslab(split.transmission) } : {}),
     powerLines: powerLineSlab,
     genPegs: pegsOf('generation'), gridPegs: pegsOf('transmission'), ...waterSplit,
   };
