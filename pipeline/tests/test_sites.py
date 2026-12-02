@@ -37,7 +37,6 @@ def test_curated_bundles_are_small_and_valid():
                                "hyperscale-landscapes/site-bundle@4", "hyperscale-landscapes/site-bundle@5",
                                "hyperscale-landscapes/site-bundle@6")
         if "context" in b:   # @4: the context grid is complete and snapped to the model edges
-            from hyperscale_landscapes import context as C
             e = b["context"]["elevation"]
             assert e["registration"] == "vertex" and len(e["data"]) * 3 // 4 >= e["w"] * e["h"] * 2, s["id"]
             assert e["w"] == e["model_cells_x"] + 2 * e["pad_cells_x"] + 1 and e["h"] == e["model_cells_y"] + 2 * e["pad_cells_y"] + 1

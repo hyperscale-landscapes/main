@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 
 from .paths import data_dir
-from .providers import DEFAULT_CACHE, USER_AGENT, BBox, overpass_query
+from .providers import DEFAULT_CACHE, BBox, overpass_query
 from .providers import elevation as elev_provider
 from .provenance import lookup as lookup_source
 

@@ -1,6 +1,4 @@
 """Pylons, lines and turbines: heights, bearings, precedence."""
-import math
-
 import pytest
 
 from hyperscale_landscapes import structures as st
