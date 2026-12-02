@@ -24,6 +24,7 @@ import { SURFACES, imageryCanvas } from './data/imagery.js';
 import { mountStudio, geologyNote, lookNote } from './scene/studio.js';
 import { PALETTES, EVIDENCE } from './scene/palettes.js';
 import { buildViewer } from './export/viewer.js';
+import { waterGeoJSON, waterManifest } from './export/water.js';
 import { computeSection, sectionSVG, svgToPNG } from './export/section.js';
 import { fontFaceCSS } from './fonts.js';
 import { captionLines, altText as draftAlt } from './scene/caption.js';
@@ -101,9 +102,12 @@ function setBoundary(gj, { file = null, drawn = false, site = null } = {}) {
 const boundaryLegend = () => {
   const red = state.boundary && state.boundaryOn !== false && state.model?.model.vectors?.boundary ? `Red line: ${state.boundary.label}.` : null;
   const dc = dcCaption();
-  const ws = supplyCaption(state.bundle?.water?.supply_catchments, scene.supplyOn);
-  const sw = surfaceCaption(state.bundle?.water?.surface_water, scene.runoffOn);
-  return [red, dc && `Solid line: documented in the planning record; dashed line: indicative. ${dc}`, ws, sw].filter(Boolean).join(' ') || null;
+  return [red, dc && `Solid line: documented in the planning record; dashed line: indicative. ${dc}`].filter(Boolean).join(' ') || null;
+};
+// The water layers' caption lines, while they are shown (generated from the bundle).
+const waterLegend = () => {
+  const w = state.bundle?.water;
+  return [supplyCaption(w?.supply_catchments, scene.supplyOn), surfaceCaption(w?.surface_water, scene.runoffOn)].filter(Boolean).join(' ') || null;
 };
 // The proposed data centre's caption line, while it is shown.
 const dcCaption = ({ inPrint = state.dcPrint } = {}) => (state.dcOn && state.dcPlan && state.massing
@@ -239,7 +243,7 @@ function showPreview() {
   if (!scene) {
     scene = createScene($('view'));
     studio = mountStudio($('studio'), scene, {
-      caption: () => captionLines({ name: state.name, exaggeration: exaggerationText(), sources: sourcesText(), legend: boundaryLegend() }),
+      caption: () => captionLines({ name: state.name, exaggeration: exaggerationText(), sources: sourcesText(), legend: boundaryLegend(), water: waterLegend() }),
       filename: () => `${slug()}-${new Date().toISOString().slice(0, 10)}`,
       printColours: printColourMap, fontCSS: fontFaceCSS, layerList: () => $('layer-list'),
       alt: () => draftAlt({ name: state.name, report: state.model.model.report, exaggeration: exaggerationText(), surface: SURFACES[state.surface].label.toLowerCase() }),
@@ -290,6 +294,7 @@ function showPreview() {
     runoffOn: (pendingView?.water ?? waterView()).split(',').includes('runoff'), runoffOpacity: scene.runoffOpacity, onWater: () => writeUrl() });
   state.ctxView = contextViewValue();
   mountScaleRow(ul, scene, { text: t });
+  showWaterDownloads();
   mountDatacentre(model, opts);
   studio.refreshGeology();
   const counts = model.report.counts;
@@ -385,9 +390,12 @@ function exaggerationText() {
   const r = v => +v.toFixed(2);
   return k === 1 ? t('caption.exag', { x: r(z) }) : `Height exaggerated ×${r(z * k)}; buildings ×${r(k)}`;
 }
-function sourcesText() {
-  const sat = SURFACES[state.surface]?.attribution;
-  return [elevAttr(), `Map data ${OSM_ATTR}`, sat].filter(Boolean).join('; ');
+function sourcesText(withWater = true) {
+  const sat = SURFACES[state.surface]?.attribution, w = state.bundle?.water;
+  // screen only (print files use their own fixed sources): the water layers, while shown
+  // (the offline viewer adds these itself, as its layers are switched)
+  const water = withWater ? [scene?.supplyOn && w?.supply_catchments?.attribution, scene?.runoffOn && w?.surface_water?.attribution] : [];
+  return [elevAttr(), `Map data ${OSM_ATTR}`, sat, ...water].filter(Boolean).join('; ');
 }
 function printColourMap() {
   const preset = state.presets[$('options').elements.preset.value];
@@ -402,6 +410,7 @@ function refreshCaption() {
     + (scene && lookNote(scene) ? ` ${lookNote(scene)}.` : '')
     + (scene && geologyNote(scene) ? ` ${geologyNote(scene)}. ${geologyCounts()}` : '')
     + (dcCaption() ? ` ${dcCaption()}` : '')
+    + (scene && waterLegend() ? ` ${waterLegend()}` : '')
     + (state.dcPrint && state.dcPlan?.items.length ? ` ${t('dc.print.note')}` : '');
 }
 
@@ -517,12 +526,14 @@ $('dl-viewer').onclick = async () => {
       .filter(id => ELECTRICITY.includes(id) || model.layers[id]?.indices.length);
     const legend = shown.map(id => { const L = screenLayer(id); return { id, swatch: L.swatch, name: L.name, colour: L.colour_screen, why: L.why }; });
     const { w, h } = bboxSizeKm(state.bbox);
-    const caption = captionLines({ name: state.name, exaggeration: t('caption.exag', { x: opts.zExag }), sources: sourcesText(), legend: boundaryLegend() });
+    const caption = captionLines({ name: state.name, exaggeration: t('caption.exag', { x: opts.zExag }), sources: sourcesText(false), legend: boundaryLegend() });
     const blob = await buildViewer({
       model, legend, colours, printColours: printColourMap(), caption, zExag: opts.zExag, slug: slug(),
-      seed: siteSeed(), view: { look: scene.view.look, brushwork: scene.view.brushwork, relief: scene.view.relief, crowns: scene.view.crowns, mist: { ...scene.view.mist }, contours: scene.view.contours, ctx: state.ctxView, labels: scene.labelsOn },
+      seed: siteSeed(), view: { look: scene.view.look, brushwork: scene.view.brushwork, relief: scene.view.relief, crowns: scene.view.crowns, mist: { ...scene.view.mist }, contours: scene.view.contours, ctx: state.ctxView, labels: scene.labelsOn,
+        water: waterView(), runoffOpacity: scene.runoffOpacity },
       relief: reliefOf(model, opts),
       props: state.bundle?.props || null, subsurface: state.bundle?.subsurface || null,
+      water: state.bundle?.water ? { section: state.bundle.water, layers: state.layers.water?.sublayers || null } : null,
       context: state.bundle?.context ? { ...state.bundle.context, model_bbox: state.bundle.bbox } : null,
       datacentre: state.dcPlan || model.vectors?.boundary ? { plan: state.dcPlan, on: !!state.dcOn, boundaryOn: state.boundaryOn !== false,
         caption: state.dcPlan ? dcCaptionLine(state.massing, state.dcPlan, { zExag: opts.zExag }) : '',
@@ -538,6 +549,20 @@ $('dl-viewer').onclick = async () => {
   } catch (err) { console.error(err); info.textContent = `Could not build the viewer: ${err.message}`; }
   finally { btn.disabled = false; }
 };
+// Water layers: GeoJSON and a provenance manifest, generated from the bundle (screen-side artefacts).
+const waterShown = () => ({ supply: !!scene?.supplyOn, runoff: !!scene?.runoffOn });
+$('dl-water-geojson').onclick = () => {
+  const gj = waterGeoJSON(state.bundle.water, state.bundle.bbox || state.bbox, { name: state.name });
+  save(new Blob([JSON.stringify(gj)], { type: 'application/geo+json' }), `${slug()}-water.geojson`);
+};
+$('dl-water-manifest').onclick = () => {
+  const m = waterManifest(state.bundle.water, { name: state.name, bbox: state.bundle.bbox || state.bbox, shown: waterShown() });
+  save(new Blob([JSON.stringify(m, null, 2)], { type: 'application/json' }), `${slug()}-water-manifest.json`);
+};
+function showWaterDownloads() {
+  const has = !!(state.bundle?.water?.supply_catchments || state.bundle?.water?.surface_water);
+  $('water-downloads').hidden = $('water-downloads-hint').hidden = !has;
+}
 // ---------------- Cross-section ----------------
 $('section-draw').onclick = () => {
   if (!state.model) return;

@@ -67,7 +67,7 @@ export function rewrite(text, from) {
 }
 
 export async function buildViewer({ model, legend, colours, printColours, caption, sub, drape, drapeKind = null, zExag, slug, alt, seed = null, view = null,
-  props = null, subsurface = null, context = null, text = {}, relief = null, datacentre = null }) {
+  props = null, subsurface = null, water = null, context = null, text = {}, relief = null, datacentre = null }) {
   // Pack every non-empty layer into one gzipped buffer.
   const parts = [], layout = {}, ids = [];
   let offset = 0;
@@ -100,6 +100,8 @@ export async function buildViewer({ model, legend, colours, printColours, captio
   if (model.waterFill) add('waterFill', model.waterFill, 'float32');   // painted water's level channels
   if (props) add('props', new TextEncoder().encode(JSON.stringify(props)), 'json');
   if (subsurface) add('subsurface', new TextEncoder().encode(JSON.stringify(subsurface)), 'json');
+  // the water layers (screen only): the bundle's water section and the layer rows' names and notes
+  if (water) add('water', new TextEncoder().encode(JSON.stringify(water)), 'json');
   // the context apron (screen only): the bundle's context section, with the model bbox it is framed on
   if (context) add('context', new TextEncoder().encode(JSON.stringify(context)), 'json');
   // the proposed data centre (screen only): the plan as the web app made it

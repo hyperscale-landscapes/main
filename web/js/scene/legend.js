@@ -30,6 +30,10 @@ export const MARKS = {
   tree: [{ circle: [9, 9, 5.5], fill: '#5f6141', stroke: INK, w: 0.8 }, { circle: [17, 8, 5], fill: '#666842', stroke: INK, w: 0.8 }],
 };
 
+// Headings for the water layers' legend groups.
+export const WATER_GROUPS = [['DATA', 'Water: DATA (as published)'], ['MODELLED', 'Water: MODELLED (model output, not observation)'],
+  ['ASSUMED', 'Water: ASSUMED (display choices)'], ['SCHEMATIC', 'Water: SCHEMATIC (symbols, not data)']];
+
 // Draw a mark with its box's top-left at (x, y), `k` px per box unit.
 export function drawMark(g, kind, x, y, k = 1) {
   for (const p of MARKS[kind] || []) {
@@ -64,6 +68,7 @@ export function markSVGOf(kind, x, y) {
 // context: the context views shown ('landscape', 'energy', 'landscape,energy', 'geology') or null.
 export function mapKeyItems(list, { elec = {}, redLine = null, geology = false, context = null } = {}) {
   const items = [{ head: 'On the map' }];
+  const water = { DATA: [], MODELLED: [], ASSUMED: [], SCHEMATIC: [] };
   if (redLine) items.push({ mark: 'redLine', text: redLine.replace(/^Red line:\s*/, 'Red line: ').replace(/\.$/, '') });
   for (const li of list?.querySelectorAll(':scope > li') || []) {
     const input = li.querySelector('label.check input[type=checkbox]');
@@ -82,18 +87,23 @@ export function mapKeyItems(list, { elec = {}, redLine = null, geology = false, 
     } else if (input.dataset.pits && !geology) items.push({ mark: input.dataset.pits, text: label });
     else if (input.dataset.prop === 'trees') items.push({ mark: 'tree', text: label });
     else if (input.dataset.water === 'runoff') {
-      items.push({ note: `${label}: SEPA v3.0 (MODELLED). Not a prediction for any individual property.` });
-      for (const r of JSON.parse(li.dataset.legend || '[]')) items.push(r.outline ? { mark: 'ccOutline', text: r.text } : { swatch: r.colour, text: r.text });
+      water.MODELLED.push({ note: `${label}: SEPA v3.0. Not a prediction for any individual property.` });
+      for (const r of JSON.parse(li.dataset.legend || '[]')) water.MODELLED.push(r.outline ? { mark: 'ccOutline', text: r.text } : { swatch: r.colour, text: r.text });
+      if (li.dataset.assumed) water.ASSUMED.push({ note: li.dataset.assumed });
     }
     else if (input.dataset.water === 'supply' && !/\(none here\)/.test(label)) {
-      items.push({ mark: 'catchment', text: `${label.replace(/\s*\(\d+\)$/, '')}: boundary (Scottish Water, DATA)` },
+      water.DATA.push({ mark: 'catchment', text: `${label.replace(/\s*\(\d+\)$/, '')}: boundary and plant code (Scottish Water)` },
         { mark: 'catchmentEdge', text: 'Where the model edge cuts a catchment' });
-      if (li.dataset.arrows) items.push({ mark: 'edgeArrow', text: 'Catchment continues off the model in this direction (SCHEMATIC)' });
+      if (li.dataset.assumed) water.ASSUMED.push({ note: li.dataset.assumed });
+      if (li.dataset.arrows) water.SCHEMATIC.push({ mark: 'edgeArrow', text: 'Catchment continues off the model in this direction (glyph shape and length are not data)' });
     }
   }
   const ctxOn = String(context || '').split(',');
   if (ctxOn.includes('landscape')) items.push({ swatch: '#d9d4c8', text: 'CONTEXT (not printed): the land, routes, water and place names round the model, faded with distance' });
   if (ctxOn.includes('energy')) items.push({ mark: 'pylon', text: 'CONTEXT (not printed): pylons, poles and overhead lines round the model' });
+  // The water layers last, grouped by what kind of statement each mark makes
+  // (water brief, Stage 4), so no other rows fall under a water heading.
+  for (const [k, head] of WATER_GROUPS) if (water[k].length) items.push({ head }, ...water[k]);
   return items.length > 1 ? items : [];
 }
 

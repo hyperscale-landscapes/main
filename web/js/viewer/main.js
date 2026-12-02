@@ -8,6 +8,8 @@ import { mountExtras, mountScaleRow, whyButton, whyBox, wireWhy, contextViewValu
 import { parseView, urlWriter } from 'hl/urlstate';
 import { PALETTES } from 'hl/palettes';
 import { setGeologyText } from 'hl/export/walls';
+import { supplyCaption } from 'hl/water-supply-math';
+import { surfaceCaption } from 'hl/surface-water-math';
 
 const D = JSON.parse(document.getElementById('terrain-data').textContent);
 const $ = id => document.getElementById(id);
@@ -24,6 +26,7 @@ const json = k => (D.layout[k] ? JSON.parse(new TextDecoder().decode(new Uint8Ar
 const vectors = json('vectors');
 // site extras (props, geology walls, pits), as in the web app
 const heights = D.layout.heights ? arr('heights') : null, waterFill = D.layout.waterFill ? arr('waterFill') : null, propsData = json('props'), subsurface = json('subsurface'), contextData = json('context');
+const waterPack = json('water'), waterData = waterPack?.section || null;
 
 // ---- scene
 const scene = createScene($('view'));
@@ -52,11 +55,15 @@ const exag = () => {
   const k = scene.view.heightScale, z = D.zExag, r = v => +v.toFixed(2);
   return k === 1 ? D.caption.disclosure : `Height exaggerated ×${r(z * k)}; buildings ×${r(k)}`;
 };
-const caption = () => ({ ...D.caption, disclosure: exag(), top: D.caption.top.replace(D.caption.disclosure, exag()) });
+// The water layers' caption line and attributions follow the layer switches, as in the web app.
+const waterLine = () => [supplyCaption(waterData?.supply_catchments, scene.supplyOn), surfaceCaption(waterData?.surface_water, scene.runoffOn)].filter(Boolean).join(' ') || null;
+const sources = () => [D.caption.sources, scene.supplyOn && waterData?.supply_catchments?.attribution, scene.runoffOn && waterData?.surface_water?.attribution].filter(Boolean).join('; ');
+const caption = () => { const w = waterLine(); return { ...D.caption, sources: sources(), ...(w ? { water: w } : {}), disclosure: exag(), top: D.caption.top.replace(D.caption.disclosure, exag()) }; };
+const waterView = () => [scene.supplyOn && 'supply', scene.runoffOn && 'runoff'].filter(Boolean).join(',');
 // Shareable view: ?style=&az=&el= (camera angles), read on load and kept up
 // to date as the view changes.
 let ctxView = null;
-const writeUrl = urlWriter(() => { const a = scene.cameraAngles(); return { style: scene.view.look, az: a.az, el: a.el, ctx: ctxView, labels: scene.labelsOn, dc: scene.datacentreInfo?.() ? !!scene.datacentreOn : undefined }; });
+const writeUrl = urlWriter(() => { const a = scene.cameraAngles(); return { style: scene.view.look, az: a.az, el: a.el, ctx: ctxView, labels: scene.labelsOn, water: waterView(), dc: scene.datacentreInfo?.() ? !!scene.datacentreOn : undefined }; });
 const v0 = parseView(location.search);
 const studio = mountStudio($('studio'), scene, {
   caption, filename: () => `${D.slug}-${new Date().toISOString().slice(0, 10)}`,
@@ -64,16 +71,21 @@ const studio = mountStudio($('studio'), scene, {
   fontCSS: () => [...document.querySelectorAll('style')].map(s => s.textContent).filter(t => t.includes('@font-face')).join(''),
   onChange: () => {
     const notes = [lookNote(scene), geologyNote(scene)].filter(Boolean).join(' · ');
-    $('caption').textContent = `${exag()}. ${D.caption.sources}. ${D.caption.footer}${notes ? ` · ${notes}` : ''}.`; writeUrl();
+    const w = waterLine();
+    $('attr').textContent = sources();
+    $('caption').textContent = `${exag()}. ${sources()}. ${D.caption.footer}${notes ? ` · ${notes}` : ''}.${w ? ` ${w}` : ''}`; writeUrl();
     document.querySelectorAll('.swatch[data-swatch]').forEach(s => { s.style.background = layerSwatch(s.dataset.swatch, scene.view.look, s.dataset.screen); });
   },
 });
 $('style-slot').append(studio.part('styleSet'));      // Style under the layers, as in the web app
-if (heights && (propsData || subsurface || contextData)) {
+if (heights && (propsData || subsurface || contextData || waterData)) {
+  const water0 = (v0.water ?? D.view?.water ?? '').split(',');
   mountExtras(ul, scene, { props: propsData, subsurface, grid: D.grid, heights, zExag: D.zExag, seed: D.seed ?? D.slug, text, treeSlot: studio.part('modelSet'),
     context: contextData, bbox: contextData?.model_bbox || null, relief: D.relief || null,
     contextView: v0.ctx ?? D.view?.ctx ?? null, onContextView: v => { ctxView = v; writeUrl(); },
     labels: v0.labels ?? D.view?.labels ?? false, onLabels: () => writeUrl(),
+    water: waterData, waterLayers: waterPack?.layers || null, supplyOn: water0.includes('supply'), runoffOn: water0.includes('runoff'),
+    runoffOpacity: D.view?.runoffOpacity ?? null, onWater: () => writeUrl(),
     onChange: () => { studio.renderLegend(); studio.update(); } });
   ctxView = contextViewValue();
   studio.refreshGeology();
@@ -124,7 +136,7 @@ refreshDcCaption();
   if (v.az != null || v.el != null) { const a = scene.cameraAngles(); scene.setCameraAngles(v.az ?? a.az, v.el ?? a.el); }
   scene.controls.addEventListener('change', writeUrl);
 }
-$('attr').textContent = D.caption.sources;
+$('attr').textContent = sources();
 
 // ---- keys (as in the Mossmorran viewer): H hide panel, C clean view, P save PNG
 addEventListener('keydown', e => {

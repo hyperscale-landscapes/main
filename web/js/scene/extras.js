@@ -104,6 +104,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     supply = scene.setWaterSupply(ws, { grid, heights, on: !!supplyOn });
     const n = ws.catchments.length, li = document.createElement('li');
     if (ws.catchments.some(c => c.extends_beyond)) li.dataset.arrows = '1';
+    li.dataset.assumed = `Catchment boundaries simplified to ${ws.tolerances_m?.clip ?? 4} m on the model (${ws.tolerances_m?.full ?? 25} m for whole catchments); tint and line weight.`;
     li.innerHTML = `<label class="check"><input type="checkbox"${supplyOn ? ' checked' : ''} data-water="supply"><span class="swatch" style="background:rgba(91,143,176,0.25);outline:2px solid ${EVIDENCE.coal};outline-offset:-2px"></span>${wsL.name} (${n || 'none here'})${whyButton(text('preview.why'))}</label>
       ${whyBox(`<p>${wsL.why}</p>`)}`;
     ul.append(li);
@@ -119,6 +120,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     if (runoffOpacity != null) scene.setSurfaceWaterOpacity(runoffOpacity);
     const op = scene.runoffOpacity ?? 0.75, li = document.createElement('li');
     li.dataset.legend = JSON.stringify(legendRows(sw));
+    li.dataset.assumed = `Surface water sampled to a ${sw.assumptions?.cell_m ?? 4} m grid at cell centres; band colours and opacity.`;
     const swatch = `background:linear-gradient(90deg,${SW_COLOURS.low} 0 33%,${SW_COLOURS.medium} 33% 66%,${SW_COLOURS.high} 66%)`;
     li.innerHTML = `<label class="check"><input type="checkbox"${runoffOn ? ' checked' : ''} data-water="runoff"><span class="swatch" style="${swatch}"></span>${swL.name}${whyButton(text('preview.why'))}</label>
       <label class="range">${swL.opacity_label || 'Opacity'}<input type="range" min="0.2" max="1" step="0.05" value="${op}" data-runoff-opacity><output>${Math.round(op * 100)}%</output></label>
