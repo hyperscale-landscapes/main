@@ -18,6 +18,7 @@ import { PALETTES, EVIDENCE, brushStrokes, paintBrushwork, seedFrom } from './pa
 import { createProps } from './props.js';
 import { createGeology } from './geology.js';
 import { createPits } from './pits.js';
+import { createWaterSupply } from './water-supply.js';
 import { smoothTerrain, gridMesh, liftWalls, borderEdges } from './screenterrain.js';
 import { paintCarto, paintWater, recolourData, heightMetres, seaCanvas, hazeRange, glyphPoints } from './carto.js';
 import { reliefCanvas } from './contours.js';
@@ -194,6 +195,7 @@ export function createScene(container) {
   function draw() {
     updateScaleBar();
     if (pits) pits.layout(camera, renderer.getSize(drawSize), inner);
+    if (supply && supplyOn) supply.layout(camera, renderer.getSize(drawSize), inner);
     if (apron && apron.root.visible && apronOn) apron.layout(camera, renderer.getSize(drawSize), ctxInner, H);
     if (dc && dcOn) dc.layout(camera, renderer.getSize(drawSize));
     if (scene.fog) {               // haze follows the camera (live view, grabs and every turntable frame)
@@ -201,7 +203,7 @@ export function createScene(container) {
     }
     renderer.render(scene, camera);
     const inked = stylisedLook(view.look) && view.ink && lookDef(view.look).inkPass !== false;
-    if (inked) ink.render(scene, camera, { hide: [ground, ...[...INKLESS, ...(painted() ? [] : POWER_AREA_MESHES)].map(id => meshes[id]).filter(Boolean), ...(props?.parts.lines || []), ...(props?.parts.trees || []), ...(pits ? [pits.group] : []), ...(dc ? [dc.group] : []), ...(apron ? apron.inkHide : [])], joinApron: !!apron && (apronOn || energyOn) && apron.root.visible });
+    if (inked) ink.render(scene, camera, { hide: [ground, ...[...INKLESS, ...(painted() ? [] : POWER_AREA_MESHES)].map(id => meshes[id]).filter(Boolean), ...(props?.parts.lines || []), ...(props?.parts.trees || []), ...(pits ? [pits.group] : []), ...(supply ? [supply.group] : []), ...(dc ? [dc.group] : []), ...(apron ? apron.inkHide : [])], joinApron: !!apron && (apronOn || energyOn) && apron.root.visible });
     if (inked && dc && dcOn) redrawDatacentre();
   }
 
@@ -215,6 +217,7 @@ export function createScene(container) {
   let boundaryOn = true;            // the site red line (the "Data Centre Application Boundary" layer row)
   let geology = null, geologyOn = false, geologyLabels = { geology: false, bgs: false };   // geology walls (setGeology); legends and wall labels off by default (JC, 26 Nov 2026)
   let pits = null, pitsOn = true, pitsMeta = {};   // pits on the surface (setPits)
+  let supply = null, supplyOn = false;             // Scottish Water supply catchments (setWaterSupply; off by default)
   let propsSection = null;     // the bundle's props, for crowns and glyphs
   // Carto looks (Anthropogenic): built on first use per model, then cached.
   let screenT = null;          // { T, mesh, border, wallOrig, wallLift, stats }
@@ -431,6 +434,7 @@ export function createScene(container) {
       paintOverlays(g, vectors, { Wmm: modelSize.Wmm, Hmm: modelSize.Hmm, residueColour: P.layers.residues, colours: P.overlays,
         show: { roads: shown.roads !== false, rail: shown.rail !== false, power: shown.transmission !== false, residues: shown.residues !== false } });
     }
+    if (supply && supplyOn && !view.print) supply.paint(g, modelSize, { tint: P.water || P.layers?.water });   // supply catchments
     if (pits && pitsOn && !view.print) pits.paint(g, modelSize);   // pit symbols (BGS BritPits)
     if (dc && dcOn) dc.paint(g, modelSize, P);                // data-centre parameter zones
     if (boundaryOn) paintBoundary(g, vectors?.boundary, modelSize);   // the site red line, on top
@@ -640,7 +644,7 @@ export function createScene(container) {
     const W = Wmm >= Hmm ? long : Math.round(long * Wmm / Hmm), H = Wmm >= Hmm ? Math.round(long * Hmm / Wmm) : long;
     const show = { brushwork: view.brushwork, relief: view.relief, crowns: view.crowns && propShown.trees !== false };
     for (const k of ['water', 'roads', 'rail', 'residues', 'buildings', 'receptors', 'generation', 'storage', 'transmission']) show[k] = shown[k] !== false;
-    const key = JSON.stringify([view.look, W, H, drapeVersion, show, pits && pitsOn ? pits.shown : null, !!(dc && dcOn), boundaryOn]);
+    const key = JSON.stringify([view.look, W, H, drapeVersion, show, pits && pitsOn ? pits.shown : null, !!(dc && dcOn), boundaryOn, !!(supply && supplyOn)]);
     if (carto?.key === key) { if (!carto.tex) uploadCarto(); return carto.stats; }
     if (!carto || carto.canvas.width !== W || carto.canvas.height !== H) {
       carto?.tex?.dispose();
@@ -660,6 +664,7 @@ export function createScene(container) {
     const stats = paintCarto(carto.canvas, { base: cartoCache.base, baseKind: drapeKind, landBase: P.landBase, relief: cartoCache.relief, sea: cartoCache.sea,
       vectors, Wmm, Hmm, mmPerM, C, ink: P.ink, trees: cartoCache.trees || null, seed, show });
     const g = carto.canvas.getContext('2d');
+    if (supply && supplyOn) supply.paint(g, modelSize, { tint: P.water });   // supply catchments
     if (pits && pitsOn) pits.paint(g, modelSize);             // pit symbols (BGS BritPits), on top
     if (dc && dcOn) dc.paint(g, modelSize, P);                // data-centre parameter zones
     if (boundaryOn) paintBoundary(g, vectors?.boundary, modelSize);   // the site red line, on top
@@ -799,6 +804,7 @@ export function createScene(container) {
     if (dc) { inner.remove(dc.group); dc.dispose(); } dc = null; dcCut = null;
     geology?.dispose(); geology = null;
     pits?.dispose(); pits = null;
+    supply?.dispose(); supply = null;
     apron?.dispose(); apron = null; apronEdge = null;
     vectors = vec; modelSize = { Wmm: grid.Wmm, Hmm: grid.Hmm, mmPerM: grid.mmPerM };
     seed = seedFrom(siteSeed ?? `${grid.Wmm.toFixed(3)}x${grid.Hmm.toFixed(3)}`);
@@ -1025,6 +1031,19 @@ export function createScene(container) {
   function showPits(on) { pitsOn = !!on; pits?.setVisible(pitsOn); repaintDrapes(); }
   // One class of pit on or off: 'coal', 'unknown' or 'quarry'.
   function showPitClass(cls, on) { pits?.setShown(cls, on); pits?.setVisible(pitsOn); repaintDrapes(); }
+  // ---- Scottish Water supply catchments (water brief, Stage 2; screen only) ----
+  function setWaterSupply(section, { grid, heights, on = supplyOn } = {}) {
+    supply?.dispose(); supply = null;
+    const terr = meshes.terrain;
+    if (section && grid && heights && terr) {
+      supply = createWaterSupply({ section, grid, heights, terrain: terr.geometry.attributes.position.array, ink: PALETTES.field.ink });
+      if (supply) inner.add(supply.group);
+    }
+    supplyOn = !!on; supply?.setVisible(supplyOn);
+    repaintDrapes();
+    return supply ? { catchments: supply.count } : null;
+  }
+  function showWaterSupply(on) { supplyOn = !!on; supply?.setVisible(supplyOn); repaintDrapes(); }
   function showBoundary(on) { boundaryOn = !!on; if (painted() || cartoActive()) paintField(); }
   function showGeology(on) { geologyOn = !!on; refreshVisibility(); }
   function setGeologyLabels(on) { geologyLabels = on && typeof on === 'object' ? { geology: !!on.geology, bgs: !!on.bgs } : { geology: !!on, bgs: !!on }; geology?.setLabels(geologyLabels); }
@@ -1219,7 +1238,7 @@ export function createScene(container) {
   return { renderer, scene, camera, controls, view, meshes, focalMm, setContext, showContext, showEnergy, showLabels, get labelsOn() { return labelsOn; }, contextInfo, showScaleBar, get scaleBarOn() { return scaleOn; }, get apron() { return apron; }, setModel, setDrape, setLook, setVisible, setView, setSpin,
     cameraAngles, setCameraAngles, setInkWidth, setBrushwork,
     setSun, setFov, setHeightScale, setBackground, setPrintColours, setScreenColours, setShadow, grab,
-    pause, resume, renderAt, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, get datacentreOn() { return dcOn; } };
+    pause, resume, renderAt, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, setWaterSupply, showWaterSupply, get supplyOn() { return supplyOn; }, get datacentreOn() { return dcOn; } };
 }
 
 // Separate wall triangles (|normal z| small) from the top cap and the

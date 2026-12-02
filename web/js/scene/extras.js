@@ -33,7 +33,8 @@ export function wireWhy(root) {
 
 // treeSlot: where the tree-height slider goes (the studio's Model fieldset), else the Trees row.
 export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag, seed, text, onChange = () => {}, treeSlot = null, context = null, bbox = null, relief = null,
-  contextSlot = null, contextView = null, onContextView = () => {}, labels = false, onLabels = () => {} }) {
+  contextSlot = null, contextView = null, onContextView = () => {}, labels = false, onLabels = () => {},
+  water = null, waterLayers = null, supplyOn = false, onWater = () => {} }) {
   treeSlot?.querySelector('[data-tree-factor]')?.parentElement.remove();   // a rebuild: drop the last model's slider
   const pc = scene.setProps(props, { grid, heights, zExag, seed });
   // Turbines, pylons and lines have no rows of their own: the electricity
@@ -91,6 +92,21 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     set(true);
     li.querySelector('[data-pits]').onchange = e => { set(e.target.checked); onChange(); };
   }
+  // Water supply catchments (Scottish Water; screen only, off by default). The
+  // row is there for every site with a water section, so a site in no
+  // catchment can say so in the caption.
+  ul.querySelector('[data-water="supply"]')?.closest('li').remove();
+  const ws = water?.supply_catchments, wsL = (waterLayers || []).find(l => l.id === 'supply_catchments');
+  let supply = null;
+  if (ws && wsL) {
+    supply = scene.setWaterSupply(ws, { grid, heights, on: !!supplyOn });
+    const n = ws.catchments.length, li = document.createElement('li');
+    if (ws.catchments.some(c => c.extends_beyond)) li.dataset.arrows = '1';
+    li.innerHTML = `<label class="check"><input type="checkbox"${supplyOn ? ' checked' : ''} data-water="supply"><span class="swatch" style="background:rgba(91,143,176,0.25);outline:2px solid ${EVIDENCE.coal};outline-offset:-2px"></span>${wsL.name} (${n || 'none here'})${whyButton(text('preview.why'))}</label>
+      ${whyBox(`<p>${wsL.why}</p>`)}`;
+    ul.append(li);
+    li.querySelector('[data-water]').onchange = e => { scene.showWaterSupply(e.target.checked); onWater(e.target.checked ? 'supply' : ''); onChange(); };
+  }
   // Context views (never printed): one at a time, all three options visible.
   //   Terrain: the land, routes, water, buildings and names round the model;
   //   Electricity Grid: pylons, poles and lines only, the model's edge giving way to the background;
@@ -145,7 +161,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     li.querySelector('[data-labels]').onchange = e => { scene.showLabels(e.target.checked); onLabels(e.target.checked); onChange(); };
   }
   wireWhy(ul);
-  return { props: pc, pits: pitCounts, context: ctx, setContextView: v => setView(v) };
+  return { props: pc, pits: pitCounts, context: ctx, supply, setContextView: v => setView(v) };
 }
 
 // The scale bar's row in the layer list (on by default; screen only, as the bar).

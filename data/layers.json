@@ -23,6 +23,19 @@
       "sources": [
         "water",
         "coastline"
+      ],
+      "sublayers": [
+        {
+          "id": "supply_catchments",
+          "name": "Water supply catchments",
+          "print": false,
+          "label": "DATA",
+          "why": "A supply catchment is the land that drains to a Scottish Water treatment works intake: where a place's public drinking water is collected. The boundaries and plant codes are Scottish Water's; the public layer gives no works names. Many sites lie outside, or downstream of, any supply catchment. Screen only.",
+          "why_status": "draft, for JC review",
+          "sources": [
+            "scottish-water-supply-catchments"
+          ]
+        }
       ]
     },
     {

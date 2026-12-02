@@ -18,6 +18,9 @@ export const MARKS = {
   borehole: [{ path: 'M13 -2 L13 13', stroke: RED, w: 3 }, { circle: [13, 14, 3.5], fill: RED }],
   panel: [{ rect: [0, 0, 26, 16], fill: COAL }, { rect: [4, 4, 12, 2], fill: '#fff7e3' }, { rect: [4, 9, 15, 2], fill: '#fff7e3' }],
   redLine: [{ rect: [2, 3, 22, 10], stroke: LINE, w: 2.5 }],
+  catchment: [{ rect: [2, 3, 22, 10], fill: 'rgba(91,143,176,0.22)', stroke: INK, w: 1.6 }],
+  catchmentEdge: [{ path: 'M2 8 L24 8', stroke: INK, w: 1.6, dash: [4, 3] }],
+  edgeArrow: [{ path: 'M4 2 L22 8 L4 14 Z', fill: INK, stroke: PAPER, w: 1 }],
   pylon: [{ path: 'M9 16 L13 0 L17 16 Z', fill: 'rgba(255,250,236,0.85)', stroke: INK, w: 1.3 },
     { path: 'M7 3 L19 3 M8.5 6 L17.5 6 M10.5 10 L15.5 13 M15.5 10 L10.5 13', stroke: INK, w: 1.1 }],
   wire: [{ path: 'M0 4 Q13 11 26 4', stroke: INK, w: 1.2 }],
@@ -77,6 +80,11 @@ export function mapKeyItems(list, { elec = {}, redLine = null, geology = false, 
       items.push({ mark: 'quarry', text: label }, { mark: 'unknown', text: 'Quarries, type not recorded (BritPits)' });
     } else if (input.dataset.pits && !geology) items.push({ mark: input.dataset.pits, text: label });
     else if (input.dataset.prop === 'trees') items.push({ mark: 'tree', text: label });
+    else if (input.dataset.water === 'supply' && !/\(none here\)/.test(label)) {
+      items.push({ mark: 'catchment', text: `${label.replace(/\s*\(\d+\)$/, '')}: boundary (Scottish Water, DATA)` },
+        { mark: 'catchmentEdge', text: 'Where the model edge cuts a catchment' });
+      if (li.dataset.arrows) items.push({ mark: 'edgeArrow', text: 'Catchment continues off the model in this direction (SCHEMATIC)' });
+    }
   }
   const ctxOn = String(context || '').split(',');
   if (ctxOn.includes('landscape')) items.push({ swatch: '#d9d4c8', text: 'CONTEXT (not printed): the land, routes, water and place names round the model, faded with distance' });

@@ -1,5 +1,6 @@
 // Shareable view state in the page URL:
-//   ?site=<id>&style=guthrie|field|anthropogenic&az=<deg>&el=<deg>&ctx=landscape|energy|landscape,energy|geology&labels=1&dc=0
+//   ?site=<id>&style=guthrie|field|anthropogenic&az=<deg>&el=<deg>&ctx=landscape|energy|landscape,energy|geology&labels=1&dc=0&water=supply
+// (water: the water layers shown, off by default: supply = Scottish Water supply catchments)
 // (ctx: the context view; labels=1: labels shown, off by default; dc=0: the proposed data centre hidden; it is shown by default where the planning record has it)
 // (style=mossmorran, from links made before that look was retired, opens as guthrie)
 // az and el are the CAMERA's angles as seen from the model's centre: az is
@@ -12,6 +13,8 @@
 export const STYLES = ['guthrie', 'field', 'anthropogenic'];
 export const CONTEXT_VIEWS = ['landscape', 'energy', 'landscape,energy', 'geology'];
 const RETIRED = { mossmorran: 'guthrie' };
+// Water layers that can be named in ?water= (comma-separated, written in this order).
+export const WATER_LAYERS = ['supply'];
 export const EL_MIN = 0, EL_MAX = 90;
 const SITE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
@@ -36,6 +39,7 @@ export function parseView(search) {
   else if (p.get('labels') === '0') out.labels = false;
   if (p.get('dc') === '1') out.dc = true;
   else if (p.get('dc') === '0') out.dc = false;
+  if (p.has('water')) out.water = WATER_LAYERS.filter(w => p.get('water').split(',').includes(w)).join(',');
   return out;
 }
 
@@ -43,10 +47,11 @@ export function parseView(search) {
 // A key set to null or undefined is removed.
 export function viewSearch(search, view) {
   const p = new URLSearchParams(search);
-  for (const k of ['site', 'style', 'az', 'el', 'ctx', 'labels', 'dc']) {
+  for (const k of ['site', 'style', 'az', 'el', 'ctx', 'labels', 'dc', 'water']) {
     if (!(k in view)) continue;
     const v = view[k];
     if (k === 'labels') { if (v === true) p.set(k, '1'); else p.delete(k); continue; }
+    if (k === 'water') { const w = WATER_LAYERS.filter(x => String(v || '').split(',').includes(x)).join(','); if (w) p.set(k, w); else p.delete(k); continue; }
     if (k === 'dc') { if (v === false) p.set(k, '0'); else p.delete(k); continue; }   // on by default: only dc=0 is written
     if (v === null || v === undefined || (typeof v === 'number' && !Number.isFinite(v))) { p.delete(k); continue; }
     if (k === 'az') p.set(k, String(Math.round(((v % 360) + 360) % 360)));
