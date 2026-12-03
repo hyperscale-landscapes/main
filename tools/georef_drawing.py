@@ -23,6 +23,12 @@ Each drawing has a small YAML file in tools/georef/ (file, scale, red-line style
     python tools/georef_drawing.py --write             # also replace those features in
                                                        #   datacentre-sites.geojson
 
+US drawings (US-NY brief, Stage 2d): engineering scales in feet ("1\" = 100'", i.e. 1:1200;
+parse_scale), and State Plane grids in US survey feet (NAD83 / New York East, Central, West,
+Long Island: EPSG:2260-2263). Where a drawing prints grid ticks, fit_ticks() fits the page to
+them by least squares (rotation, scale, translation) instead of red-line ICP; the fit statement
+names the basis.
+
 Needs the optional tools extra: pip install -e "pipeline[tools]" (pymupdf, opencv, pyyaml).
 The PDFs live in data/sites/docs/<site>/ (git-ignored; see _portal_index).
 """
@@ -65,9 +71,12 @@ class Fit:
     rms: float
     rot_deg: float
     scale: float
-    t: np.ndarray          # translation (27700)
+    t: np.ndarray          # translation (world metres: 27700, or State Plane in metres)
     c0: np.ndarray         # centre of the drawing points (metres, y up)
     denom: float
+    basis: str = "council red line"
+    crs: int = 27700       # the CRS of t; State Plane fits record the ftUS EPSG code
+    n: int | None = None   # tick fits: number of ticks used
 
     def _R(self):
         a = np.radians(self.rot_deg)
@@ -83,8 +92,64 @@ class Fit:
         return np.c_[m[:, 0], -m[:, 1]] / (PT_M * self.denom)
 
     def statement(self) -> str:
-        return (f"fitted to council red line: {self.rms:.1f} m RMS, "
-                f"rotation {self.rot_deg:.1f}°, scale ×{self.scale:.2f}")
+        if self.basis == "council red line":   # unchanged wording for the Scottish drawings
+            return (f"fitted to council red line: {self.rms:.1f} m RMS, "
+                    f"rotation {self.rot_deg:.1f}°, scale ×{self.scale:.2f}")
+        return (f"fitted to {self.basis} ({STATE_PLANE_NY.get(self.crs, f'EPSG:{self.crs}')}): "
+                f"{self.rms:.1f} m RMS over {self.n} ticks, rotation {self.rot_deg:.1f}°, scale ×{self.scale:.3f}")
+
+
+# ------------------------------------------------------------------ US drawings (feet, State Plane)
+
+US_SURVEY_FT = 1200 / 3937          # metres per US survey foot
+STATE_PLANE_NY = {2260: "NAD83 / New York East (ftUS)", 2261: "NAD83 / New York Central (ftUS)",
+                  2262: "NAD83 / New York West (ftUS)", 2263: "NAD83 / New York Long Island (ftUS)"}
+
+
+def parse_scale(scale) -> float:
+    """The scale denominator from a ratio (1000, "1:1250") or an engineering scale in
+    feet ('1" = 100\'', "1 in = 50 ft"): 1 inch to N feet is 1:(12 N)."""
+    if isinstance(scale, (int, float)):
+        return float(scale)
+    import re
+    s = str(scale).replace("\u2033", '"').replace("\u2032", "'").replace("\u201d", '"').replace("\u2019", "'")
+    m = re.fullmatch(r"\s*1\s*:\s*([\d,.]+)\s*", s)
+    if m:
+        return float(m.group(1).replace(",", ""))
+    m = re.fullmatch(r"""\s*1\s*(?:"|in(?:ch)?)\s*=\s*([\d,.]+)\s*(?:'|ft|feet|foot)\s*""", s, re.I)
+    if m:
+        return 12.0 * float(m.group(1).replace(",", ""))
+    raise ValueError(f"unrecognised drawing scale: {scale!r}")
+
+
+def fit_ticks(page_pts, world_ftus, denom: float, epsg: int) -> Fit:
+    """Fit a drawing to printed State Plane grid ticks: page points (pt, y down) and
+    their printed coordinates in US survey feet. Least-squares similarity
+    (rotation, scale, translation); at least three ticks, not in a line."""
+    if epsg not in STATE_PLANE_NY:
+        raise ValueError(f"not a New York State Plane (ftUS) CRS: EPSG:{epsg}")
+    P = np.asarray(page_pts, float) * PT_M * denom
+    m = np.c_[P[:, 0], -P[:, 1]]
+    W = np.asarray(world_ftus, float) * US_SURVEY_FT
+    if len(m) < 3 or np.linalg.matrix_rank(m - m.mean(0)) < 2:
+        raise ValueError("need at least three grid ticks, not in a line")
+    c0, cw = m.mean(0), W.mean(0)
+    A, B = m - c0, W - cw
+    a = (A * B).sum()                                    # sum x.x' + y.y'
+    b = (A[:, 0] * B[:, 1] - A[:, 1] * B[:, 0]).sum()    # sum x.y' - y.x'
+    th = np.arctan2(b, a)
+    s = np.hypot(a, b) / (A ** 2).sum()
+    R = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]]) * s
+    rms = float(np.sqrt((((A @ R.T) - B) ** 2).sum(1).mean()))
+    return Fit(rms, round(float(np.degrees(th)), 4), round(float(s), 6), cw, c0, denom,
+               basis="printed State Plane grid ticks", crs=epsg, n=len(m))
+
+
+def state_plane_to_wgs(xy_m: np.ndarray, epsg: int) -> np.ndarray:
+    """State Plane metres (as Fit.page_to_world returns for a tick fit) to lon/lat."""
+    tr = Transformer.from_crs(epsg, 4326, always_xy=True)
+    xy = np.asarray(xy_m, float) / US_SURVEY_FT
+    return np.column_stack(tr.transform(xy[:, 0], xy[:, 1]))
 
 
 def _icp(Q, C, tree, t, iters=30):
@@ -276,6 +341,7 @@ def load_conf(name: str) -> dict:
     import yaml
     c = yaml.safe_load((CONF / f"{name}.yaml").read_text())
     c["id"] = name
+    c["scale"] = parse_scale(c["scale"])   # a ratio, or an engineering scale in feet (US)
     return c
 
 
