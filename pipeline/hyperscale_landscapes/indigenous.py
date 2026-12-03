@@ -143,6 +143,21 @@ def public_view(ic: dict | None) -> dict | None:
     return out
 
 
+def for_bake(site_props: dict, site_id: str | None, elements: list[dict]) -> tuple[list[dict], int, dict | None]:
+    """What a bundle may carry for a site (bake.add_us_sections): the OSM
+    elements with Tier A/B cultural features dropped, the number dropped, and
+    the public view. The record itself is read only here. Tier A is refused:
+    every layer would first have to be clipped to the outside of the
+    boundary, which is not implemented."""
+    ic = site_props.get("indigenous_context")
+    tier = effective_tier(ic) if ic else None
+    if tier == "A":
+        raise SystemExit(f"{site_id}: Tier A (boundary crossed or set by JC): baking must clip every layer to the "
+                         "outside of the boundary first; not implemented, so not baked")
+    kept, n = drop_cultural(elements, tier)
+    return kept, n, public_view(ic)
+
+
 def outside(features: list[dict], territories: list[dict]) -> tuple[list[dict], int]:
     """Tier A: keep only what lies outside every territory boundary. Features
     that cross a boundary are clipped to the outside; those wholly inside are

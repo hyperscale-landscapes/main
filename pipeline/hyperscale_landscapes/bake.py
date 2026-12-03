@@ -35,6 +35,12 @@ gridded emissions clipped to the model plus one cell; MODELLED,
 providers/naei.py). The two are kept apart and never combined. Older
 bundles stay readable.
 
+Schema @7 (3 Dec 2026, US-NY brief Stage 4) adds ``region`` (absent means
+GB-SCT) and, for New York sites, ``landcover``, ``imagery``, ``indigenous``,
+``dev_only`` and ``not_baked``, with US sections under their own keys
+(``water.hydrography``; ``pollution.tri``, ``nei``, ``eia860``). Scottish
+bundles are not rebaked for it.
+
     python -m hyperscale_landscapes.bake auchtertool-cato
     python -m hyperscale_landscapes.bake --reuse auchtertool-cato     # keep the bundle's OSM and elevation
     python -m hyperscale_landscapes.bake --context auchtertool-cato   # add or refresh only the context section
@@ -64,7 +70,7 @@ TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}
 ZOOM = 14
 MAX_BUNDLE_BYTES = 5_000_000
 LIDAR_RES_M = 4.0
-SCHEMA = "hyperscale-landscapes/site-bundle@6"
+SCHEMA = "hyperscale-landscapes/site-bundle@7"
 M_PER_DEG_LAT = 111_320.0          # as web/js/geo.js
 # One tree: x, y (uint16, from the bbox SW corner, in TREE_XY_UNIT), h (uint16 dm),
 # archetype (uint8), source (uint8), crown radius (uint8 dm, capped at 25.5 m).
@@ -145,11 +151,23 @@ def base_bundle(bb: dict, site_id: str | None) -> dict:
             "osm": osm, "elevation": elevation}
 
 
+def region_of(site: dict, site_id: str | None):
+    """A curated site's own region (Scotland when the record has none); an
+    area that is not a curated site takes its region from its bbox."""
+    from . import regions
+    props = site["properties"]
+    if props.get("region") or site_id:
+        return regions.for_site(props)
+    return regions.for_bbox(props["model_bbox"])
+
+
 def add_sections(bundle: dict, site: dict, site_id: str | None) -> dict:
     """The screen sections (@3–@6): props, subsurface, context, water and
     pollution. `site` needs only properties.model_bbox (an area that is not a
-    curated site passes site_id None)."""
+    curated site passes site_id None). A US site takes its own path (@7)."""
     from .context import context_section
+    if region_of(site, site_id).code == "US-NY":
+        return add_us_sections(bundle, site, site_id)
     bb = bundle["bbox"]
     bundle["props"] = props_section(site_id, site, bb, bundle["osm"]["elements"])
     bundle["subsurface"] = subsurface_section(site, bb)
@@ -157,6 +175,74 @@ def add_sections(bundle: dict, site: dict, site_id: str | None) -> dict:
     bundle["water"] = water_section(site)
     bundle["pollution"] = pollution_section(site)
     return bundle
+
+
+# ---------------------------------------------------------------- @7: New York
+
+# Sources coded in Stage 3 whose licence is still "to verify" (DATA_LICENCES.md).
+# They are not baked into bundles until JC has verified them.
+UNVERIFIED_US = ("dec_remediation", "dec_minerals", "ny_parcels")
+
+
+def add_us_sections(bundle: dict, site: dict, site_id: str | None) -> dict:
+    """The screen sections for a New York site (US-NY brief, Stage 4). Same
+    props and context as Scotland; US sources for the rest, each under its
+    own key so nothing is read as a Scottish layer:
+
+      * subsurface: SGMC bedrock on the walls (1:250,000), in the walls' unit
+        keys (LEX_D, RCS_D, layer); no boreholes or pits;
+      * water.hydrography: 3DHP / NHDPlus HR / WBD;
+      * pollution: tri (REPORTED), nei (INVENTORY), eia860 (REPORTED), apart;
+      * landcover: NLCD land cover and tree canopy (MODELLED);
+      * imagery.naip: the NAIP drape as a JPEG (screen only);
+      * indigenous: the public view of the site's Indigenous record (indigenous.public_view).
+
+    FEMA flood zones are absent (unreachable from here; DATA_LICENCES.md), and
+    the DEC and parcel sources wait on licence verification (UNVERIFIED_US).
+    """
+    import base64 as b64
+    from . import indigenous
+    from .context import context_section
+    from .providers import eia860, naip, nei, nlcd, tri, usgs_hydro
+    bb, props = bundle["bbox"], site["properties"]
+    # Tier A refused; Tier B drops cultural features (indigenous.for_bake)
+    elements, n, public = indigenous.for_bake(props, site_id, bundle["osm"]["elements"])
+    if n:
+        bundle["osm"]["elements"], bundle["osm"]["dropped_cultural"] = elements, n
+    bundle["schema"] = SCHEMA
+    bundle["region"] = "US-NY"
+    bundle["dev_only"] = bool(props.get("dev_only"))
+    bundle["props"] = props_section(site_id, site, bb, bundle["osm"]["elements"])
+    bundle["subsurface"] = us_subsurface_section(bb)
+    bundle["context"] = context_section(site, bundle)
+    bundle["water"] = {"hydrography": usgs_hydro.fetch(bb)}
+    bundle["pollution"] = {"tri": tri.fetch(bb), "nei": nei.fetch(props), "eia860": eia860.fetch(bb)}
+    bundle["landcover"] = nlcd.fetch(bb)
+    img = naip.bake(bb)
+    with open(img.pop("path"), "rb") as f:
+        bundle["imagery"] = {"naip": {**img, "data": b64.b64encode(f.read()).decode()}}
+    bundle["indigenous"] = public
+    bundle["not_baked"] = {"flood": "FEMA NFHL unreachable from this network (held)",
+                           "licence_to_verify": list(UNVERIFIED_US)}
+    return bundle
+
+
+def us_subsurface_section(bb: dict) -> dict:
+    """SGMC bedrock along the walls, in the unit keys the walls already read."""
+    from .providers import geology_us
+    g = geology_us.fetch(bb)
+    units = [{"LEX": u["unit_link"], "LEX_D": u.get("unit_name") or u.get("map_sym"), "RCS_D": u.get("rocktype1"),
+              "TYPE_D": "bedrock", "MAX_PERIOD": u.get("unit_age"), "MAP_SYM": u.get("map_sym"),
+              "MAP_SRC": u.get("map_ref"), "layer": "bedrock"} for u in g["walls"]["units"]]
+    sides = {}
+    for s, d in g["walls"]["sides"].items():
+        n = len(d["m"])
+        sides[s] = {"m": d["m"], "bedrock": d["bedrock"], "superficial": [-1] * n, "artificial": [-1] * n,
+                    "mass_movement": [-1] * n, "shallow_coal": [0] * n}
+    return {"fetched": g["fetched"], "walls": {"step_m": g["walls"]["step_m"], "units": units, "sides": sides},
+            "boreholes": [], "pits": [], "nominal_thickness_m": None, "layers": g["layers"],
+            "not_included": g["not_included"], "scale": g["scale"], "caption": g["caption"],
+            "sources": g["sources"], "nonCommercial": False, "attribution": g["attribution"], "labels": g["labels"]}
 
 
 def bake_context(site_id: str) -> dict:

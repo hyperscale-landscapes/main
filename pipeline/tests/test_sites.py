@@ -1,3 +1,4 @@
+import base64
 import json
 import re
 from pathlib import Path
@@ -35,7 +36,10 @@ def test_curated_bundles_are_small_and_valid():
         b = json.loads(gzip.decompress(p.read_bytes()))
         assert b["schema"] in ("hyperscale-landscapes/site-bundle@2", "hyperscale-landscapes/site-bundle@3",
                                "hyperscale-landscapes/site-bundle@4", "hyperscale-landscapes/site-bundle@5",
-                               "hyperscale-landscapes/site-bundle@6")
+                               "hyperscale-landscapes/site-bundle@6", "hyperscale-landscapes/site-bundle@7")
+        if b.get("region") == "US-NY":   # @7: US sections under their own keys, nothing Scottish
+            check_us_bundle(b, s["id"])
+            continue
         if "context" in b:   # @4: the context grid is complete and snapped to the model edges
             e = b["context"]["elevation"]
             assert e["registration"] == "vertex" and len(e["data"]) * 3 // 4 >= e["w"] * e["h"] * 2, s["id"]
@@ -104,3 +108,21 @@ def test_every_site_has_a_source_and_a_sane_extent():
         if "location" in p:
             lon, lat = p["location"]
             assert bb["min_lon"] < lon < bb["max_lon"] and bb["min_lat"] < lat < bb["max_lat"], f.name
+
+
+def check_us_bundle(b: dict, sid: str):
+    assert b["schema"].endswith("@7") and b["dev_only"] is True, sid
+    assert set(b["water"]) == {"hydrography"}, sid
+    assert set(b["pollution"]) == {"tri", "nei", "eia860"}, sid
+    assert b["pollution"]["tri"]["evidence"] == "REPORTED" and b["pollution"]["nei"]["evidence"] == "INVENTORY"
+    assert b["pollution"]["nei"]["gridded"] is False
+    assert b["subsurface"]["nonCommercial"] is False and "1:250,000" in b["subsurface"]["caption"]
+    assert all(u["layer"] == "bedrock" for u in b["subsurface"]["walls"]["units"])
+    assert b["landcover"]["evidence"] == "MODELLED"
+    n = b["imagery"]["naip"]
+    assert n["screen_only"] and base64.b64decode(n["data"])[:3] == b"\xff\xd8\xff", sid
+    assert "contact_log" not in json.dumps(b.get("indigenous")), sid
+    assert not {"remediation", "parcels", "wells", "mines"} & set(b), sid      # licences still to verify
+    e = b["context"]["elevation"]
+    assert e["registration"] == "vertex" and "Copernicus" in e["attribution"]
+    assert "3D Elevation Program" in b["elevation"]["lidar"]["attribution"], sid

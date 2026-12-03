@@ -279,7 +279,9 @@
       "site_role": "data centre",
       "file": "cayuga-lansing.geojson",
       "region": "US-NY",
-      "dev_only": true
+      "dev_only": true,
+      "bundle": "cayuga-lansing.bundle.json.gz",
+      "bundle_fetched": "2026-12-03"
     },
     {
       "id": "lysander",
@@ -289,7 +291,9 @@
       "site_role": "data centre",
       "file": "lysander.geojson",
       "region": "US-NY",
-      "dev_only": true
+      "dev_only": true,
+      "bundle": "lysander.bundle.json.gz",
+      "bundle_fetched": "2026-12-03"
     },
     {
       "id": "tonawanda-coke",
@@ -299,7 +303,9 @@
       "site_role": "data centre",
       "file": "tonawanda-coke.geojson",
       "region": "US-NY",
-      "dev_only": true
+      "dev_only": true,
+      "bundle": "tonawanda-coke.bundle.json.gz",
+      "bundle_fetched": "2026-12-03"
     },
     {
       "id": "ilion-remington",
@@ -309,7 +315,9 @@
       "site_role": "data centre",
       "file": "ilion-remington.geojson",
       "region": "US-NY",
-      "dev_only": true
+      "dev_only": true,
+      "bundle": "ilion-remington.bundle.json.gz",
+      "bundle_fetched": "2026-12-03"
     },
     {
       "id": "kenwood-albany",
@@ -319,7 +327,9 @@
       "site_role": "data centre",
       "file": "kenwood-albany.geojson",
       "region": "US-NY",
-      "dev_only": true
+      "dev_only": true,
+      "bundle": "kenwood-albany.bundle.json.gz",
+      "bundle_fetched": "2026-12-03"
     }
   ]
 }
