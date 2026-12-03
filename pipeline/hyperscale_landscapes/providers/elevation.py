@@ -1,5 +1,5 @@
-"""Elevation provider: Scottish LiDAR (2 m, gaps filled) -> Copernicus GLO-30
--> SRTM fallback.
+"""Elevation provider: the region's survey DEM first (Scottish LiDAR, or USGS
+3DEP S1M in the US; 2 m, gaps filled) -> Copernicus GLO-30 -> SRTM fallback.
 """
 
 import gzip
@@ -131,7 +131,8 @@ def _fetch_scottish_lidar(bbox: BBox, cache_dir: Path, res_m: float = 2.0, force
     return dst, extent, programmes
 
 
-def _fill_gaps(elev: np.ndarray, bbox: BBox, cache: Path) -> tuple[np.ndarray, float, str | None]:
+def _fill_gaps(elev: np.ndarray, bbox: BBox, cache: Path,
+               label: str = "Scottish LiDAR") -> tuple[np.ndarray, float, str | None]:
     """Fill NaN cells from Copernicus (or SRTM), resampled to the same grid.
     Returns (filled grid, fraction filled, source used or None)."""
     from scipy.ndimage import map_coordinates
@@ -153,7 +154,7 @@ def _fill_gaps(elev: np.ndarray, bbox: BBox, cache: Path) -> tuple[np.ndarray, f
     fill = map_coordinates(coarse.astype(np.float64), [RR, CC], order=1, mode="nearest")
     out = elev.copy()
     out[gaps] = fill[gaps]
-    log.warning("Scottish LiDAR: %.1f%% of the area has no survey; filled from %s", 100 * frac, src)
+    log.warning("%s: %.1f%% of the area has no survey; filled from %s", label, 100 * frac, src)
     return out, frac, src
 
 
@@ -477,7 +478,15 @@ def fetch(bbox: BBox, cache_dir: Path = DEFAULT_CACHE, **kwargs) -> ProviderResu
     # v3: LiDAR mosaics every programme and fills gaps from Copernicus (v2
     # filled them with 0 m). SRTM/Copernicus-only results are unchanged.
     prefer_key = kwargs.get('prefer', 'auto')
-    version = "v3" if prefer_key in ("auto", "lidar") else "v2"
+    if prefer_key in ("auto", "survey"):
+        # "survey": the region's own survey DEM, whatever it is (bake.lidar_grid)
+        from .. import regions
+        first = regions.for_bbox(bbox).elevation[0]
+        if prefer_key == "survey" and first not in ("usgs3dep", "lidar"):
+            raise RuntimeError("no survey DEM for this region")
+        if first == "usgs3dep" or prefer_key == "survey":
+            prefer_key = first
+    version = "v3" if prefer_key in ("auto", "lidar", "usgs3dep") else "v2"
     result_cache = cache / f"elev_{version}_{prefer_key}_{bbox_key}.npz"
     if result_cache.exists() and not kwargs.get("force"):
         try:
@@ -507,7 +516,7 @@ def fetch(bbox: BBox, cache_dir: Path = DEFAULT_CACHE, **kwargs) -> ProviderResu
 
     # ``prefer`` pins a single source (e.g. "srtm" for the parity build
     # against the multi-extruder reference); "auto" uses the priority order.
-    prefer = kwargs.get("prefer", "auto")
+    prefer = prefer_key
     if prefer == "srtm":
         elev, extent = _fetch_srtm(bbox, cache)
         source = "srtm-30m"
@@ -545,6 +554,29 @@ def fetch(bbox: BBox, cache_dir: Path = DEFAULT_CACHE, **kwargs) -> ProviderResu
             if prefer == "lidar":
                 raise
             log.warning("Scottish LiDAR unavailable (%s); falling back to Copernicus", e)
+
+    # USGS 3DEP Seamless 1 m DEM for US bboxes (or when asked for by name).
+    if prefer == "usgs3dep":
+        try:
+            from . import usgs3dep
+            elev, extent, used = usgs3dep.fetch_dem(bbox, cache_dir, force=bool(kwargs.get("force")))
+            if np.isnan(elev).mean() > 0.5:
+                raise RuntimeError(f"S1M covers only {100 * (1 - np.isnan(elev).mean()):.0f}% of the area")
+            elev, gap, gap_src = _fill_gaps(elev, bbox, cache, label="USGS 3DEP S1M")
+            source = "usgs-3dep-s1m"
+            meta_extra = {"resolution_m": 2.0, "source_resolution_m": 1.0, "programmes": [u["tile"] for u in used],
+                          "tiles": used, "gap_fraction": round(gap, 4), "gap_fill_source": gap_src,
+                          "vertical_datum": "NAVD88 (EPSG:5703)"}
+            np.savez_compressed(str(result_cache), elev=elev, extent=np.array(extent, dtype=object),
+                                source=source, meta=np.array(meta_extra, dtype=object))
+            return ProviderResult(
+                data={"elev": elev, "extent": extent}, source=source, cached=False,
+                metadata={"shape": list(elev.shape), "elev_min": float(elev.min()),
+                          "elev_max": float(elev.max()), "extent": extent, **meta_extra})
+        except Exception as e:
+            if kwargs.get("prefer") == "usgs3dep":
+                raise
+            log.warning("USGS 3DEP S1M unavailable (%s); falling back to Copernicus", e)
 
     # Try Copernicus
     try:

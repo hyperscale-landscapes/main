@@ -398,7 +398,7 @@ def lidar_grid(bb: dict) -> dict | None:
     is unavailable for this area."""
     box = BBox(bb["min_lat"], bb["max_lat"], bb["min_lon"], bb["max_lon"])
     try:
-        r = elev_provider.fetch(box, DEFAULT_CACHE, prefer="lidar")
+        r = elev_provider.fetch(box, DEFAULT_CACHE, prefer="survey")     # Scottish LiDAR, or 3DEP S1M in the US
     except Exception as e:     # noqa: BLE001 - any failure means "use Terrarium"
         print(f"  LiDAR unavailable ({e}); bundling Terrarium tiles", file=sys.stderr)
         return None

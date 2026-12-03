@@ -123,6 +123,17 @@ Boundary test run 3 Dec 2026 on the first five sites (provisional pins): only
 `massena` crosses (St. Regis Mohawk Reservation, 421 m from the model). See
 `docs/us-port-audit.md`.
 
+## US providers (US-NY brief, Stage 3; one row per provider, added as each is built)
+
+Each endpoint is opened and checked before the provider is written; the date is that
+check. Federal sources are US Government works (17 U.S.C. § 105): no licence is
+needed, and the credit is the publisher's own wording. Anything else stays **to verify**
+until checked against the publisher's terms.
+
+| Source | Used for | Endpoint (checked) | Licence | Attribution | Status |
+|---|---|---|---|---|---|
+| USGS 3DEP **Seamless 1-m DEM (S1M)**, doi:10.5066/P13LJKFS | bare-earth terrain for US sites (print and screen), 1 m averaged to 2 m; Copernicus fills any gap | tile index `prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/S1M/FullExtentSpatialMetadata/S1M_Products.gpkg` (Last-Modified 3 Dec 2026); COG tiles in the same bucket, read by window. All five NY sites covered (tiles published Nov 2025 to Sep 2026). The TNM Access products API failed for every dataset on 3 Dec 2026 | US Government work, public domain. Tile metadata: no use constraint beyond the USGS no-warranty statement | "U.S. Geological Survey, 3D Elevation Program, Seamless 1-m DEM (S1M), doi:10.5066/P13LJKFS"; metadata credit "USGS National Geospatial Program: 3D Elevation Program" | federal: checked 3 Dec 2026 |
+
 ## Trees and canopy (checked 24 Nov 2026)
 
 | Source | Used for | Licence | Attribution | Status |

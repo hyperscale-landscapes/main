@@ -51,7 +51,7 @@ GB_SCT = Region("GB-SCT", "Scotland", lambda lon, lat: 27700, ("lidar", "coperni
 # The rest of the UK: the same CRS and captions; no Scottish LiDAR or woodland surveys.
 GB = Region("GB", "United Kingdom", lambda lon, lat: 27700, ("copernicus", "srtm"), "srsp",
             ("nfi", "nwss"), "en-GB", "%-d %B %Y", "metric")
-US_NY = Region("US-NY", "New York", _utm_nad83_2011, ("copernicus", "srtm"), None,
+US_NY = Region("US-NY", "New York", _utm_nad83_2011, ("usgs3dep", "copernicus", "srtm"), None,
                (), "en-US", "%B %-d, %Y", "us")
 GLOBAL = Region("GLOBAL", "elsewhere", _utm_wgs84, ("copernicus", "srtm"), None,
                 (), "en-GB", "%-d %B %Y", "metric")
