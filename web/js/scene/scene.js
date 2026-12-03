@@ -33,6 +33,7 @@ import { metresPerPx, niceBar } from './scalebar.js';
 import { heightSampler } from './props-math.js';
 import { decodeTrees } from '../data/props.js';
 import { createDatacentre } from './datacentre.js';
+import { paintNlcd } from './nlcd-drape.js';
 import { cutTerrain, restoreTerrain, insideItems } from './datacentre-math.js';
 export { layerSwatch } from './palettes.js';
 
@@ -1544,11 +1545,15 @@ function gradient(stops) {
 }
 
 // Land-cover colours drawn to a canvas the shape of the model (north up).
-export function landcoverCanvas(grid, features, widthPx = 2048) {
+// With `nlcd` (a New York bundle's landcover section and the bundle's bbox),
+// the NLCD classes are the ground and OSM land cover is drawn over them
+// (nlcd-drape.js).
+export function landcoverCanvas(grid, features, { widthPx = 2048, nlcd = null } = {}) {
   const c = document.createElement('canvas');
   c.width = widthPx; c.height = Math.round(widthPx * grid.Hmm / grid.Wmm);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: !!nlcd });
   g.fillStyle = LAND_BASE; g.fillRect(0, 0, c.width, c.height);
+  if (nlcd) paintNlcd(c, grid, nlcd.landcover, nlcd.bbox, LANDCOVER_COLOURS, LAND_BASE);
   const k = c.width / grid.Wmm;
   g.setTransform(k, 0, 0, -k, 0, c.height);
   const order = ['landuse:residential', 'landuse:farmland', 'landuse:meadow', 'landuse:grass'];
