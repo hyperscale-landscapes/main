@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="en-GB">
+<html lang="en-GB" data-region="GB-SCT">
 <head>
 <meta charset="utf-8">
+<base href="../">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hyperscale Landscapes</title>
-<meta name="description" content="An Open Tool for Making and Printing Landscape Data Visualisations around Hyperscale Data Centres. Runs entirely in your browser.">
+<title>Hyperscale Landscapes: Scotland</title>
+<meta name="description" content="Make and print landscape models of hyperscale AI data centres in Scotland. Free, open source, and runs entirely in your browser.">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 L11 12 L17 20 L22 14 L30 26Z' fill='%238B7355'/%3E%3Crect x='18' y='19' width='8' height='7' fill='%23000000'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
@@ -19,14 +20,11 @@
 </script>
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
-<header class="site">
-  <h1 data-i18n="app.title">Hyperscale Landscapes</h1>
-  <p><span data-i18n="app.tagline"></span><br><span data-i18n="app.tagline2"></span></p>
-  <div class="header-logos">
-    <a class="cc" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license"><img src="img/cc-by-nc-sa.svg" width="88" height="31" alt="Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence"></a>
-    <img class="logo" src="img/ai-planetary-resources.webp" width="2000" height="281" alt="AI uses Human Labour and Planetary Resources">
-  </div>
+<a class="skip" href="scotland/#main">Skip to content</a>
+<header class="site tool">
+  <p class="wordmark"><a class="home" href="./"><span data-i18n="app.title">Hyperscale Landscapes</span></a></p>
+  <h1>Scotland</h1>
+  <p class="lede"><span class="nb">Make and Print Landscape Models</span> <span class="nb">of Hyperscale AI Data Centres.</span></p>
 </header>
 
 <main id="main">
@@ -46,34 +44,37 @@
           <label for="region-select">Search in</label>
           <select id="region-select"></select>
         </div>
-        <form id="search" class="row" role="search">
-          <label for="q" data-i18n="pick.search"></label>
-          <div class="inline"><input id="q" type="search" autocomplete="off" required><button data-i18n="pick.search.button"></button></div>
-          <p class="hint" data-i18n="pick.search.privacy"></p>
-          <ul id="results" class="results" aria-live="polite"></ul>
-        </form>
-        <fieldset>
-          <legend data-i18n="pick.draw"></legend>
-          <div class="inline">
-            <button type="button" id="draw-box" data-i18n="pick.draw.box"></button>
-            <button type="button" id="draw-poly" data-i18n="pick.draw.polygon"></button>
-            <button type="button" id="draw-finish" data-i18n="pick.draw.finish" hidden></button>
-          </div>
-        </fieldset>
-        <div class="row">
-          <label for="upload" data-i18n="pick.upload"></label>
-          <input id="upload" type="file" accept=".geojson,.json,.kml,.kmz">
-          <p class="hint" data-i18n="pick.upload.help"></p>
-        </div>
-        <details>
-          <summary data-i18n="pick.coords"></summary>
-          <form id="coords" class="coords">
-            <label>South <input name="minLat" type="number" step="any" required></label>
-            <label>North <input name="maxLat" type="number" step="any" required></label>
-            <label>West <input name="minLon" type="number" step="any" required></label>
-            <label>East <input name="maxLon" type="number" step="any" required></label>
-            <button data-i18n="pick.coords.apply"></button>
+        <details class="own-area" open>
+          <summary>Or choose your own area</summary>
+          <form id="search" class="row" role="search">
+            <label for="q" data-i18n="pick.search"></label>
+            <div class="inline"><input id="q" type="search" autocomplete="off" required><button data-i18n="pick.search.button"></button></div>
+            <p class="hint" data-i18n="pick.search.privacy"></p>
+            <ul id="results" class="results" aria-live="polite"></ul>
           </form>
+          <fieldset>
+            <legend data-i18n="pick.draw"></legend>
+            <div class="inline">
+              <button type="button" id="draw-box" data-i18n="pick.draw.box"></button>
+              <button type="button" id="draw-poly" data-i18n="pick.draw.polygon"></button>
+              <button type="button" id="draw-finish" data-i18n="pick.draw.finish" hidden></button>
+            </div>
+          </fieldset>
+          <div class="row">
+            <label for="upload" data-i18n="pick.upload"></label>
+            <input id="upload" type="file" accept=".geojson,.json,.kml,.kmz">
+            <p class="hint" data-i18n="pick.upload.help"></p>
+          </div>
+          <details>
+            <summary data-i18n="pick.coords"></summary>
+            <form id="coords" class="coords">
+              <label>South <input name="minLat" type="number" step="any" required></label>
+              <label>North <input name="maxLat" type="number" step="any" required></label>
+              <label>West <input name="minLon" type="number" step="any" required></label>
+              <label>East <input name="maxLon" type="number" step="any" required></label>
+              <button data-i18n="pick.coords.apply"></button>
+            </form>
+          </details>
         </details>
       </div>
       <div id="map" class="map" aria-label="Map for choosing an area"></div>
@@ -90,6 +91,7 @@
         <select name="zExag"><option value="1">×1 (true)</option><option value="1.5">×1.5</option><option value="2" selected>×2</option><option value="3">×3</option></select></label>
       <p class="hint" id="exag-note"></p>
       <button id="build" class="primary" data-i18n="build.button" disabled></button>
+      <p class="hint" id="build-hint" data-i18n="build.needarea"></p>
       <p id="build-status" class="status" role="status" aria-live="polite"></p>
     </form>
   </section>
@@ -98,7 +100,7 @@
     <h2 id="preview-h"><span class="num" aria-hidden="true">3</span><span data-i18n="step.preview"></span></h2>
     <div id="view" class="view"></div>
     <p class="hint view-keys">Drag to turn, right-drag to move, scroll to zoom. Or click the model and use the arrow keys to move it; Shift + arrow keys to turn.</p>
-    <details class="studio-wrap" id="layers-panel">
+    <details class="studio-wrap" id="layers-panel" open>
       <summary>Layers, surface and background</summary>
       <p class="hint layers-note">Options to change how the model is drawn on screen as well as in exported or download images. Files for 3D printing are not affected.</p>
       <div class="layers layers-panel">
@@ -162,25 +164,35 @@
     </div>
 
     <h3>Digital artefacts</h3>
-    <div class="inline downloads">
-      <button type="button" id="dl-viewer">Interactive 3D viewer (HTML)</button>
+    <div class="dl-cols">
+      <div class="inline downloads">
+        <button type="button" id="dl-viewer">Interactive 3D viewer (HTML)</button>
+      </div>
+      <div>
+        <p class="hint">A single file that opens in any browser, works offline, and can be emailed. It has the same controls as this preview.</p>
+        <p id="viewer-info" class="hint" aria-live="polite"></p>
+      </div>
     </div>
-    <p class="hint">A single file that opens in any browser, works offline, and can be emailed. It has the same controls as this preview.</p>
-    <p id="viewer-info" class="hint" aria-live="polite"></p>
 
     <h3>3D printing</h3>
-    <label class="print-colours"><span data-i18n="size.preset"></span>
-      <select name="preset" id="preset" form="options"></select></label>
-    <p class="hint">Options change how the 3MF print file is split into coloured parts, one per filament. The shape is the same in every set; Studio's <em>Print colours</em> shows the choice on screen.</p>
-    <div id="dc-print-slot" class="dc-print"></div>
-    <div class="inline downloads">
-      <button type="button" id="dl-3mf" class="primary" data-i18n="export.3mf"></button>
-      <button type="button" id="dl-stl" data-i18n="export.stl"></button>
+    <div class="dl-cols">
+      <div>
+        <label class="print-colours"><span data-i18n="size.preset"></span>
+          <select name="preset" id="preset" form="options"></select></label>
+        <p class="hint">Options change how the 3MF print file is split into coloured parts, one per filament. The shape is the same in every set; Studio's <em>Print colours</em> shows the choice on screen.</p>
+        <div id="dc-print-slot" class="dc-print"></div>
+      </div>
+      <div>
+        <div class="inline downloads">
+          <button type="button" id="dl-3mf" class="primary" data-i18n="export.3mf"></button>
+          <button type="button" id="dl-stl" data-i18n="export.stl"></button>
+        </div>
+        <p class="hint" data-i18n="export.3mf.help"></p>
+        <p id="pauses" class="hint"></p>
+        <p><a href="https://github.com/jamiejcross/hyperscale-landscapes/tree/main/docs" data-i18n="export.newprint"></a></p>
+      </div>
     </div>
-    <p class="hint" data-i18n="export.3mf.help"></p>
-    <p class="note" data-i18n="export.lowres"></p>
-    <p id="pauses" class="hint"></p>
-    <p><a href="https://github.com/jamiejcross/hyperscale-landscapes/tree/main/docs" data-i18n="export.newprint"></a></p>
+    <p class="note"><span data-i18n="export.lowres"></span> <a href="https://github.com/jamiejcross/hyperscale-landscapes#for-technical-users">How to run the Python tool</a></p>
 
     <h3 id="data-h" hidden>Data</h3>
     <div id="data-downloads" class="inline downloads" hidden>
@@ -200,11 +212,15 @@
 
 <footer class="site">
   <p class="logos">
-    <img src="img/ai-planetary-resources.webp" width="2000" height="281" alt="AI uses Human Labour and Planetary Resources">
+    <img class="ai-logo" src="img/ai-planetary-resources.webp" width="2000" height="281" alt="AI uses Human Labour and Planetary Resources">
     <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license"><img src="img/cc-by-nc-sa.svg" width="88" height="31" alt="Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence"></a>
   </p>
+  <p class="made"><span data-i18n="app.tagline2"></span> In active development: <a href="https://github.com/jamiejcross/hyperscale-landscapes/commits/main">latest updates</a>.</p>
   <p data-i18n="footer.licence"></p>
-  <p class="credits" data-i18n="footer.credits"></p>
+  <details class="credits-wrap">
+    <summary>Credits</summary>
+    <p class="credits" data-i18n="footer.credits"></p>
+  </details>
   <p><span data-i18n="footer.attr"></span> · <a href="privacy.html" data-i18n="footer.privacy"></a> ·
      <a href="https://github.com/jamiejcross/hyperscale-landscapes/blob/main/DATA_LICENCES.md" data-i18n="footer.sources"></a> ·
      <a href="https://github.com/jamiejcross/hyperscale-landscapes" data-i18n="footer.code"></a></p>

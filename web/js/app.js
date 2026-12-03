@@ -1,5 +1,6 @@
 // App controller: pick -> size and style -> preview -> download.
 import { loadStrings, t } from './i18n.js';
+import { americanise } from './spelling.js';
 import { setGeologyText, GEOLOGY_TEXT_KEYS } from './export/walls.js';
 import { CELL_MM, LIMITS, MAX_COLS } from './config.js';
 import { allCoords, bboxOfCoords, bboxSizeKm, polygonsOf } from './geo.js';
@@ -21,6 +22,7 @@ import { supplyCaption } from './scene/water-supply-math.js';
 import { surfaceCaption } from './scene/surface-water-math.js';
 import { spriCaption, ALL as SPRI_ALL } from './scene/pollution-pins-math.js';
 import { emissionsCaption } from './scene/emissions-drape-math.js';
+import { hasNlcd } from './scene/nlcd-drape.js';
 // The water layers shown, for the URL ('supply', 'runoff', 'supply,runoff' or '').
 const waterView = () => [scene.supplyOn && 'supply', scene.runoffOn && 'runoff'].filter(Boolean).join(',');
 // The NAEI drape shown, for the URL (urlstate.naeiParam).
@@ -68,6 +70,7 @@ const writeUrl = urlWriter(() => {
 });
 
 await loadStrings();
+await americanise();   // US English pages (New York): American spelling
 setGeologyText(Object.fromEntries(GEOLOGY_TEXT_KEYS.map(k => [k, t(k)])));   // the geology legend's closing note
 state.layers = Object.fromEntries((await (await fetch('data/layers.json')).json()).layers.map(l => [l.id, l]));
 // Class breaks for the NAEI drape across all curated sites (ASSUMED); the drape falls back to this site's own cells without them.
@@ -98,6 +101,7 @@ function setBBox(b, { name = '', site = null, bundle = null } = {}) {
     : t('pick.area', { w: w.toFixed(2), h: h.toFixed(2) }) + (Math.max(w, h) > LIMITS.warnSideKm ? ` ${t('pick.large')}` : '');
   area.classList.toggle('error', tooLarge);
   $('build').disabled = tooLarge;
+  $('build-hint').hidden = true;            // "Choose a site or an area first" no longer applies
   const f = $('coords').elements;
   f.minLat.value = b.minLat.toFixed(5); f.maxLat.value = b.maxLat.toFixed(5);
   f.minLon.value = b.minLon.toFixed(5); f.maxLon.value = b.maxLon.toFixed(5);
@@ -152,7 +156,9 @@ const dcCaption = ({ inPrint = state.dcPrint } = {}) => (state.dcOn && state.dcP
 const boundaryRings = (polygons, grid) => polygons.flatMap(rings => rings.map(r => r.flatMap(([lon, lat]) => grid.mm(lon, lat).map(v => +v.toFixed(2)))));
 
 // Curated sites: one dropdown, grouped by council, and a short fact panel.
-const SITES = await listSites();
+// The page's region (<html data-region>): each region has its own page.
+const PAGE_REGION = document.documentElement.dataset.region || null;
+const SITES = await listSites(undefined, PAGE_REGION);
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 {
   // Grouped by council; with more than one region listed (New York sites
@@ -175,7 +181,16 @@ const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
   // The place search and the map's start view follow a region; offered only
   // when more than one region is listed.
   const rs = $('region-select');
-  state.searchRegion = DEFAULT_REGION;
+  state.searchRegion = PAGE_REGION || DEFAULT_REGION;
+  if (PAGE_REGION && PAGE_REGION !== DEFAULT_REGION) picker.startAt(PAGE_REGION);
+  // New York sites are dev_only until the release gate passes: say so rather than show an empty list.
+  if (!SITES.length) {
+    sel.disabled = true; sel.options[0].textContent = 'No sites listed yet';
+    sel.closest('fieldset')?.querySelectorAll('p.hint').forEach(h => { h.hidden = true; });   // the list's own notes describe sites not shown
+    const p = document.createElement('p'); p.className = 'hint';
+    p.textContent = t('pick.sites.soon');
+    sel.after(p);
+  }
   if (many) {   // the legend names Scotland; with New York listed too (dev), name both
     const lg = document.querySelector('legend[data-i18n="pick.sites"]');
     if (lg) { lg.removeAttribute('data-i18n'); lg.textContent = `Hyperscale data centre sites: ${regionsListed.map(r => regionInfo(r).group).join(' and ')}`; }
@@ -197,6 +212,7 @@ function siteArea(p) {
 
 async function chooseSite(entry) {
   $('site-select').value = entry.id;
+  document.querySelector('.own-area')?.removeAttribute('open');   // a listed site: fold away the other ways to choose
   const { site, bundle } = await loadSite(entry);
   const p = site.properties, bb = p.model_bbox;
   if ($('region-select') && p.region) { $('region-select').value = p.region; state.searchRegion = p.region; }
@@ -345,7 +361,7 @@ function showPreview() {
   studio.setLook(DEFAULT_LOOK);
   const colours = Object.fromEntries(Object.values(state.layers).map(l => [l.id, l.colour_screen]));
   colours.railDisused = state.layers.rail.colour_screen_disused;
-  state.drape = landcoverCanvas(model.grid, osm.features);
+  state.drape = landcoverCanvas(model.grid, osm.features, { nlcd: nlcdGround() });
   scene.setModel({ layers: model.layers, colours, grid: model.grid, landcover: state.drape, drapeKind: 'landcover', vectors: model.vectors, screen: model.screen, seed: siteSeed(),
     heights: model.heights, relief: reliefOf(model, opts), waterFill: model.waterFill });
   const ul = $('layer-list'); ul.textContent = '';
@@ -521,9 +537,12 @@ function altText(model, osm) {
 }
 
 // ---------------- Surface: land cover, contours or satellite ----------------
+// A New York bundle's NLCD land cover, the ground of the land-cover drape (MODELLED).
+const nlcdGround = () => (hasNlcd(state.bundle?.landcover) ? { landcover: state.bundle.landcover, bbox: state.bundle.bbox } : null);
 // The drape's credit: the table's, or for a baked photograph the bundle's.
 function surfaceAttribution() {
   const S = SURFACES[state.surface];
+  if (state.surface === 'landcover' && nlcdGround()) return state.bundle.landcover.attribution;
   return S?.fromBundle ? state.bundle?.imagery?.[S.fromBundle]?.attribution || null : S?.attribution;
 }
 for (const [id, s] of Object.entries(SURFACES)) $('surface').append(new Option(s.label, id, id === state.surface, id === state.surface));
@@ -536,7 +555,7 @@ async function applySurface(id) {
   scene.setScreenColours({ roads: isPhoto(id) ? '#f2f2f2' : roads });
   try {
     if (id === 'landcover') {
-      scene.setDrape(state.drape = landcoverCanvas(model.grid, osm.features), 'landcover');
+      scene.setDrape(state.drape = landcoverCanvas(model.grid, osm.features, { nlcd: nlcdGround() }), 'landcover');
       note.textContent = '';
     } else if (id === 'contours') {
       const c = contourCanvas(model.grid, state.model.elev);
@@ -556,7 +575,7 @@ async function applySurface(id) {
     note.textContent = `${id === 'contours' ? 'Contours' : 'Satellite imagery'} could not be ${id === 'contours' ? 'drawn' : 'loaded'} (${err.message}). Showing land cover instead.`;
     state.surface = 'landcover'; $('surface').value = 'landcover';
     scene.setScreenColours({ roads });
-    scene.setDrape(state.drape = landcoverCanvas(model.grid, osm.features), 'landcover');
+    scene.setDrape(state.drape = landcoverCanvas(model.grid, osm.features, { nlcd: nlcdGround() }), 'landcover');
   }
   refreshCaption();
 }

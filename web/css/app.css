@@ -164,7 +164,13 @@ label.file input { display: block; margin-top: .25rem; }
 
 /* ---- step 4 ---- */
 .downloads button { min-width: 15rem; text-align: left; }
-#export h3 { margin-top: 2rem; }
+/* section heads at the scale of the home page's h3, each with its own rule */
+#export > h3 { font-size: clamp(1.2rem, 2vw, 1.5rem); letter-spacing: -0.015em; line-height: 1.15; margin: 2.5rem 0 1rem; padding-top: .9rem; border-top: 1px solid var(--rule); }
+#export > h3:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+.dl-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem 2rem; align-items: start; }
+.dl-cols .print-colours { margin-top: 0; }
+.dl-cols > div > .hint:first-child { margin-top: 0; }
+#export > .note { margin-top: 1.5rem; }
 
 footer.site { padding-top: 1.5rem; padding-bottom: 3rem; font-size: .85rem; color: var(--grey); }
 footer.site p { margin: 0; max-width: none; }
@@ -256,3 +262,53 @@ footer.site .logos > img { width: 100%; max-width: 14rem; height: auto; }
 .pol-legend .dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; border: 1px solid var(--ink); }
 .pol-legend svg.pin-scale { display: block; max-width: 100%; height: auto; margin: .2rem 0 .3rem; }
 .pol-legend .leg-note { color: var(--grey); margin: .35rem 0 0; }
+header.site h1 a.home { text-decoration: none; }
+header.site h1:has(a.home) { white-space: normal; }   /* the tool pages add the region: wrap rather than overflow */
+
+/* ---- Dec 2026: tool pages brought in line with the home page ---- */
+/* line breaks: balanced headings, no one-word last lines; .nb keeps a phrase together */
+h1, h2, h3, summary { text-wrap: balance; }
+p, .hint, li, dd, figcaption { text-wrap: pretty; }
+.nb { white-space: nowrap; }
+
+/* header: a small home link, the region as the big heading, then the subtitle */
+header.site.tool { padding-bottom: 1.75rem; }
+header.site .wordmark { font-size: clamp(1.05rem, 1.8vw, 1.4rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; margin: 0 0 .6rem; white-space: normal; }
+header.site .wordmark a { text-decoration: none; }
+header.site .wordmark a:hover, header.site .wordmark a:focus-visible { text-decoration: underline; }
+header.site.tool h1 { white-space: normal; }
+header.site p.lede { font-weight: 700; font-size: clamp(1.15rem, 2.2vw, 1.75rem); line-height: 1.2; margin-top: .9rem; white-space: normal; }
+header.site p.region-nav { font-size: 1rem; color: var(--grey); margin-top: .6rem; white-space: normal; }
+header.site p.region-nav a { color: var(--ink); font-weight: 700; }
+.status-badge { display: inline-block; vertical-align: middle; font-size: clamp(.7rem, 1.1vw, .85rem); font-weight: 700; letter-spacing: .03em;
+  text-transform: uppercase; line-height: 1; padding: .35em .55em; border: 2px solid var(--ink); position: relative; top: -.15em; }
+
+/* main buttons share the home page's call-to-action weight */
+button.primary { border: 2px solid var(--ink); }
+#build-hint { margin-top: .5rem; }
+
+/* step 1: the other ways to choose an area, folded away once a listed site is chosen */
+.own-area { margin: 0 0 1rem; border-top: 1px solid var(--rule); padding-top: .9rem; }
+.own-area > summary { font-weight: 700; font-size: 1rem; cursor: pointer; margin-bottom: 1.25rem; }
+.own-area:not([open]) > summary { margin-bottom: 0; }
+.own-area > form, .own-area > .row, .own-area > fieldset, .own-area > details { margin-bottom: 2rem; }
+.own-area > fieldset { padding-top: .9rem; }
+
+/* footer: tagline and updates first; the long credits behind a disclosure */
+footer.site p { max-width: 110ch; }
+footer.site p.made { color: var(--ink); margin-bottom: .75rem; }
+footer.site .credits-wrap { margin: .75rem 0; }
+footer.site .credits-wrap > summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+footer.site .credits-wrap[open] > summary { margin-bottom: .5rem; }
+
+/* dark mode: the black-on-white logo becomes white-on-black instead of a bright box */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ai-logo { filter: invert(1); } }
+:root[data-theme="dark"] .ai-logo { filter: invert(1); }
+
+@media (max-width: 860px) {
+  /* the step number sits inline with its heading at heading size, not in its own column */
+  .step > h2 { grid-template-columns: auto var(--col); column-gap: .6rem; }
+  .step > h2 .num { font-size: 1em; line-height: inherit; letter-spacing: -0.02em; }
+  .map { min-height: max(340px, 60vh); }
+  .dl-cols { grid-template-columns: var(--col); }
+}
