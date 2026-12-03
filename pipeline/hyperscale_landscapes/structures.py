@@ -210,9 +210,13 @@ def for_site(site_id: str) -> dict:
     import gzip
     import json
     from pyproj import Transformer
+    from . import regions
     from .paths import data_dir
 
     site = json.loads((data_dir() / "sites" / f"{site_id}.geojson").read_text())
     bundle = json.loads(gzip.decompress((data_dir() / "sites" / f"{site_id}.bundle.json.gz").read_bytes()))
-    tr = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
+    bb = site["properties"]["model_bbox"]
+    epsg = regions.for_site(site["properties"]).working_crs((bb["min_lon"] + bb["max_lon"]) / 2,
+                                                             (bb["min_lat"] + bb["max_lat"]) / 2)
+    tr = Transformer.from_crs("EPSG:4326", f"EPSG:{epsg}", always_xy=True)
     return extract(bundle["osm"]["elements"], tr.transform, site["properties"].get("turbines"))

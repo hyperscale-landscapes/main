@@ -45,7 +45,8 @@ CULTURAL_KEYS = ("historic", "heritage")   # OSM keys dropped near territory for
 
 def working_crs(lon: float) -> int:
     """UTM on NAD83(2011) by longitude: zone 17N west of 78°W, else 18N (New York)."""
-    return 6346 if lon < -78.0 else 6347
+    from .regions import US_NY
+    return US_NY.working_crs(lon, 0.0)
 
 
 def _to_metric(lon0: float):

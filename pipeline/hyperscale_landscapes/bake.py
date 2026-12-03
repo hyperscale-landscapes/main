@@ -327,7 +327,7 @@ def props_section(site_id: str | None, site: dict, bb: dict, elements: list) -> 
     to_xy, W, H = app_projection(bb)
     r1 = lambda v: round(v, 1)
     t = trees.typed_for_site(site_id) if site_id else trees.typed_for_area(bb, elements)
-    lon, lat = Transformer.from_crs("EPSG:27700", "EPSG:4326", always_xy=True).transform(t["x"], t["y"])
+    lon, lat = Transformer.from_crs(t.get("crs", "EPSG:27700"), "EPSG:4326", always_xy=True).transform(t["x"], t["y"])
     xs, ys, keep = [], [], []
     for i, (a, b) in enumerate(zip(lon, lat)):
         px, py = to_xy(a, b)
