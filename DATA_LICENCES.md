@@ -65,6 +65,64 @@ The traced outlines and boundaries are not offered under CC BY 4.0 with the rest
 their own assessment. The check images that overlay our outlines on the developers'
 drawings (`docs/reference/check-*.png`) are working files and are not published.
 
+## Planning records and drawings: United States (DRAFT, decision for JC; drafted 3 Dec 2026)
+
+> **DRAFT. Not decided.** Drafted for JC under the US-NY brief (Stage 0c). It is
+> not legal advice and is not settled; no code depends on it until JC signs it off.
+> The UK basis above (CDPA ss. 29, 30, 32; database reg. 20) does not apply to US
+> material.
+
+Proposed basis, by kind of material:
+
+| Material | Proposed basis | Proposed acknowledgement | Status |
+|---|---|---|---|
+| US federal government works: USGS (3DEP, 3DHP, NHDPlus HR, NLCD, GeMS), EPA (TRI, GHGRP, NEI, SEMS), FEMA (NFHL), USDA (NAIP), EIA, Census (TIGER) | Not protected by copyright: works of the US Government (17 U.S.C. § 105). No licence is needed; attribution is still given, in each publisher's requested form | the publisher's citation (e.g. DOI and release date) | to confirm the attribution wording per source (Stage 3) |
+| New York State and county data (DEC, ITS, NYSM, data.ny.gov, county GIS) | **Per dataset.** Many state no licence; several carry a DEC disclaimer with indemnity wording. Each is **to verify** against the publisher's own terms, and the disclaimer is quoted in that dataset's row before use. Absence of a stated licence is not treated as "open" | as the publisher asks (e.g. DEC: "credited in derived products") | to verify, each |
+| Town and village planning-board materials, SEQR documents (EAFs, DEIS/FEIS), IDA resolutions, developers' site plans and drawings | US **fair use** (17 U.S.C. § 107) for non-commercial research, criticism, comment and education. Considered under the four statutory factors: purpose (non-commercial, critical, scholarly); nature (largely factual, published in a public review process); amount (only what the purpose needs: a boundary line and building outlines, not the drawings, title blocks or base maps); market effect (none: the drawings are not sold, and the outlines do not substitute for them) | "Site boundary / building outlines from <document title, sheet and date>, <municipality> <board>, <ref>." with the same pattern as the Scottish entries | decision for JC |
+| Facts in those records (MW, acreage, dates, parties, decisions) | facts are not protected by copyright; each is cited to its record | the record cited on every figure | decision for JC |
+| NYISO interconnection queue | NYISO's workbook is © NYISO, all rights reserved: use the **facts only** (entity, MW, county, queue position, status), cited to the workbook and its date; no redistribution of the workbook | "Source: NYISO Interconnection Queue, <workbook date>." | to verify |
+| Records not online | New York's Freedom of Information Law (Public Officers Law, Article 6, §§ 84–90) is the route for records held by agencies, towns and IDAs; a FOIL release is used on the same basis as the published record of its kind | as above, plus "obtained under FOIL, <date>" | decision for JC |
+
+As in Scotland: traced outlines and boundaries are not offered under CC BY 4.0 with
+the rest of `data/sites/`; anyone reusing them must make their own assessment. Tax-parcel
+records carry owner names: those fields are dropped on fetch and never cached (brief rule 4).
+
+## Indigenous nations and territory: the tiered rule (decided by JC, 2 Dec 2026)
+
+JC decided this rule for the North American sites (US-NY brief, Stage 0d). Every
+upstate New York site is on Haudenosaunee land. Basis: the **CARE Principles for
+Indigenous Data Governance** (Collective benefit, Authority to control,
+Responsibility, Ethics; Carroll et al. 2020, *Data Science Journal* 19(1): 43,
+doi:10.5334/dsj-2020-043), which put a Nation's authority over data about its lands
+and people ahead of open-data defaults.
+
+| Tier | Test | What the build does | Release condition |
+|---|---|---|---|
+| **A** | the model extent **or its 1.6 km context apron** intersects a reservation or territory boundary (Census TIGER/Line AIANNH, or a boundary the Nation publishes) | dev build only; the boundary drawn as a labelled line in the Nation's own name; **nothing** fetched, baked or drawn inside it (buildings, receptors, land cover, imagery, canopy, geology walls, labels); queries clipped to the outside before caching | `contact_status = agreed`, on the Nation's terms; otherwise `DEV_ONLY` indefinitely |
+| **B** | no boundary crossed, but on land the Nation itself publicly names as ancestral, claimed or trust land | a short site note quoting the Nation's own published words, with source and date; no polygon of any claim or ancestral area | `contact_status` ∈ {notified, in dialogue, agreed}; `declined` blocks release |
+| **C** | within a wider homeland | a short land-history note in the site panel from the Nation's own published history, with source; no line on the map | `contact_status` ∈ {notified, in dialogue, agreed} |
+
+JC assigns each tier; code checks only the boundary test, and a crossing always
+forces Tier A. Rules for every tier: use each Nation's own name and published
+statements, quoted and cited, never paraphrased into its voice; draw only boundaries a
+public authority or the Nation has published, labelled with whose they are, and never
+construct one; never map cultural, gathering, hunting or burial places (such features
+returned by a provider are dropped for Tier A and B sites and counted, unnamed, in the
+manifest); where more than one body speaks for a people, record and write to each;
+institutional facts on the public record are ordinary data, with their source;
+notification and contact are done by JC, and code only reads `contact_status`.
+`contact_log` holds dates, bodies and events only, and the `indigenous_context` block
+is excluded from bundles, exports and manifests except `tier`, `self_name`, the quoted
+statement and its source.
+
+| Source | Used for | Licence | Status |
+|---|---|---|---|
+| Census TIGERweb / TIGER/Line AIANNH (current layers: federal reservations, off-reservation trust lands, state reservations) | the Tier A boundary test; the boundary line in Tier A dev builds | US Government work (17 U.S.C. § 105) | federal; used only as decided above |
+
+Boundary test run 3 Dec 2026 on the first five sites (provisional pins): only
+`massena` crosses (St. Regis Mohawk Reservation, 421 m from the model). See
+`docs/us-port-audit.md`.
+
 ## Trees and canopy (checked 24 Nov 2026)
 
 | Source | Used for | Licence | Attribution | Status |
