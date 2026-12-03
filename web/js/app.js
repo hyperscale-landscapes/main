@@ -10,7 +10,7 @@ import { loadElevation, ATTRIBUTION as ELEV_ATTRIBUTION } from './data/elevation
 import { readBoundary } from './data/upload.js';
 import { buildModel, printObjects, pauseHeights, concat, nudgeDuplicates } from './geom/model.js';
 import { planDatacentre, datacentrePrintMesh } from './geom/datacentre-plan.js';
-import { captionLine as dcCaptionLine, datacentreAvailable } from './scene/datacentre-math.js';
+import { captionLine as dcCaptionLine, datacentreAvailable, redLineSource } from './scene/datacentre-math.js';
 import { heightSampler } from './scene/props-math.js';
 import { createScene, landcoverCanvas, layerSwatch, DEFAULT_LOOK } from './scene/scene.js';
 import { mountExtras, mountScaleRow, groupLayers, EXTRAS_KEYS, whyButton, whyBox, wireWhy, contextViewValue } from './scene/extras.js';
@@ -168,7 +168,7 @@ async function chooseSite(entry) {
   // application boundary from the planning record (massing.red_line).
   const rl = p.massing?.red_line;
   if (site.geometry) setBoundary(site, { site: (p.sources || [])[0]?.title || 'the site record' });
-  else if (rl?.geometry) setBoundary(rl.geometry, { site: `${p.local_authority} Council's public-access map, application ${rl.ref} (retrieved ${rl.retrieved}); contains OS data © Crown copyright and database right 2026` });
+  else if (rl?.geometry) setBoundary(rl.geometry, { site: redLineSource(rl, p) });
   if (p.location) picker.showPin(p.location, p.name);
   const row = (k, v) => v == null || v === '' ? '' : `<dt>${k}</dt><dd>${v}</dd>`;
   const by = p.reported_by ? ` (reported by ${esc(p.reported_by)})` : '';

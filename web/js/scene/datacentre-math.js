@@ -137,11 +137,30 @@ export function ringSegments(ring, z) {
 }
 
 // The caption line for a site (screen and saved images; never the print).
+// What a red line is. Only an application boundary is ever called one: the
+// tax parcels named in an application and a DEC remediation site boundary
+// (US sites) are captioned as what they are (US-NY brief, Stage 2a).
+export const RED_LINE_KINDS = ['application boundary', 'tax parcels named in the application', 'remediation site boundary'];
+export function redLineLabel(rl) {
+  const kind = rl?.kind || 'application boundary';
+  if (kind === 'tax parcels named in the application') return 'tax parcels named in the application (solid red line; not an application boundary)';
+  if (kind === 'remediation site boundary') return 'remediation site boundary from DEC (solid line; context, not an application boundary)';
+  return `application boundary from the council's public-access map (solid red line)`;
+}
+
+// The boundary's source line, under the map. Scottish red lines keep their
+// wording; parcel and remediation lines name their own source.
+export function redLineSource(rl, p) {
+  if (!rl?.kind || rl.kind === 'application boundary')
+    return `${p.local_authority} Council's public-access map, application ${rl.ref} (retrieved ${rl.retrieved}); contains OS data © Crown copyright and database right 2026`;
+  return `${redLineLabel(rl).replace(/ \(.*\)$/, '')}: ${rl.source}, ${rl.ref} (retrieved ${rl.retrieved})`;
+}
+
 export function captionLine(massing, plan, { zExag, inPrint = false } = {}) {
   if (!massing) return null;
   const rl = massing.red_line, parts = [];
   const ref = rl?.ref ? ` (${rl.ref})` : '';
-  if (rl) parts.push(`application boundary from the council's public-access map (solid red line)`);
+  if (rl) parts.push(redLineLabel(rl));
   const docB = plan.items.filter(i => i.kind === 'building' && i.evidence === 'documented');
   const indB = plan.items.filter(i => i.kind === 'building' && i.evidence !== 'documented');
   const ext = plan.items.filter(i => i.kind === 'extent');

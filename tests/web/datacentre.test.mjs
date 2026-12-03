@@ -3,6 +3,7 @@
 // print solids (run: node --test tests/web).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { redLineLabel, redLineSource, RED_LINE_KINDS } from '../../web/js/scene/datacentre-math.js';
 import { readFileSync } from 'node:fs';
 import { makeGrid } from '../../web/js/geom/model.js';
 import { planDatacentre, datacentrePrintMesh, polysMm } from '../../web/js/geom/datacentre-plan.js';
@@ -133,5 +134,19 @@ test('every drawn site in data/sites gives a plan with its caption', () => {
     assert.ok(plan.items.length + plan.zones.length > 0, id);
     for (const it of plan.items) assert.ok(it.source, `${id}: ${it.name} has a source`);
     assert.match(captionLine(p.massing, plan), /^Proposed data centre \(/);
+  }
+});
+
+// US-NY brief, Stage 2: a parcel or remediation red line is never captioned as an application boundary.
+test('only an application boundary is captioned as one', () => {
+  const p = { local_authority: 'Falkirk' };
+  const scot = { ref: 'P/1', retrieved: '2026-11-26' };
+  assert.equal(redLineSource(scot, p), "Falkirk Council's public-access map, application P/1 (retrieved 2026-11-26); contains OS data © Crown copyright and database right 2026");
+  assert.match(redLineLabel(scot), /^application boundary/);
+  for (const kind of RED_LINE_KINDS.slice(1)) {
+    const rl = { kind, ref: 'C622036E', retrieved: '2026-12-03', source: 'NYS DEC' };
+    assert.doesNotMatch(redLineLabel(rl).replace('not an application boundary', ''), /application boundary/i, kind);
+    assert.doesNotMatch(redLineSource(rl, p).replace('not an application boundary', ''), /application boundary|Council|OS data/i, kind);
+    assert.match(redLineLabel(rl), /not an application boundary/);
   }
 });
