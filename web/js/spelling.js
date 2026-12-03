@@ -32,10 +32,11 @@ const ATTRS = ['aria-label', 'title', 'placeholder'];
 function convertNode(node) {
   if (node.nodeType === 3) {
     const p = node.parentNode;
-    if (p && /^(SCRIPT|STYLE)$/.test(p.nodeName)) return;
+    if (p && (/^(SCRIPT|STYLE)$/.test(p.nodeName) || p.closest?.('[data-verbatim]'))) return;
     const v = toUS(node.nodeValue, LIST);
     if (v !== node.nodeValue) node.nodeValue = v;
   } else if (node.nodeType === 1) {
+    if (node.closest('[data-verbatim]')) return;   // quoted or signed text stays as written (e.g. the site note)
     for (const a of ATTRS) if (node.hasAttribute(a)) { const v = toUS(node.getAttribute(a), LIST); if (v !== node.getAttribute(a)) node.setAttribute(a, v); }
     if (/^(SCRIPT|STYLE)$/.test(node.nodeName)) return;
     for (const c of node.childNodes) convertNode(c);

@@ -8,11 +8,13 @@ const idx = JSON.parse(readFileSync(new URL('../../data/sites/index.json', impor
 test('dev-only sites are hidden from the public list and shown with ?dev=1', () => {
   const pub = publicSites(idx.sites, '');
   assert.ok(pub.length > 0 && pub.every(s => !s.dev_only));
-  assert.ok(!pub.some(s => s.region === 'US-NY'), 'no New York site is public before the release gate');
+  // New York sites go public one by one as the release gate clears for each
+  // (pipeline/hyperscale_landscapes/release_gate.py); Cayuga-Lansing first, 3 Dec 2026.
+  assert.deepEqual(pub.filter(s => s.region === 'US-NY').map(s => s.id), ['cayuga-lansing']);
   assert.equal(publicSites(idx.sites, '?dev=1').length, idx.sites.length);
 });
 
 test('the Scottish site list is unchanged by the US entries', () => {
   const scot = idx.sites.filter(s => !s.region);
-  assert.deepEqual(publicSites(idx.sites, '').map(s => s.id), scot.map(s => s.id));
+  assert.deepEqual(publicSites(idx.sites, '').filter(s => !s.region).map(s => s.id), scot.map(s => s.id));
 });

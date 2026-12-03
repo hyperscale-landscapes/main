@@ -10,16 +10,17 @@
 import { keyBand } from './legend.js';
 import { spell } from '../spelling.js';
 
-export function captionLines({ name, exaggeration, sources, legend = null, water = null, pollution = null, date = new Date() }) {
+// land: the short site note on Indigenous land (New York sites), its own sentence after the legend lines.
+export function captionLines({ name, exaggeration, sources, legend = null, water = null, pollution = null, land = null, date = new Date() }) {
   const d = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const c = {
     title: name || 'Terrain model',
     disclosure: exaggeration,
-    sources, ...(legend ? { legend } : {}), ...(water ? { water } : {}), ...(pollution ? { pollution } : {}),
+    sources, ...(legend ? { legend } : {}), ...(water ? { water } : {}), ...(pollution ? { pollution } : {}), ...(land ? { land } : {}),
     footer: `Made ${d} with Hyperscale Landscapes`,
     top: `${name || 'Terrain model'} · ${exaggeration} · ${sources.split(';')[0]} and others · ${d}`,
   };
-  for (const k of Object.keys(c)) if (typeof c[k] === 'string') c[k] = spell(c[k]);   // American spelling on the New York page
+  for (const k of Object.keys(c)) if (typeof c[k] === 'string' && k !== 'land') c[k] = spell(c[k]);   // American spelling on the New York page; the site note stays as written
   return c;
 }
 
@@ -39,7 +40,9 @@ function wrap(g, text, maxW) {
 // any of the model).
 // Swiss style: one grotesque (Inter, vendored), strictly black and white;
 // a heavy rule marks the caption band.
-const font = (px, weight = 400) => `${weight} ${px}px Inter, "Helvetica Neue", Helvetica, Arial, sans-serif`;
+// Geneva and Noto Sans before Helvetica: they carry letters of Nations' own names that Inter and
+// Helvetica lack (the ꞉ in Gayogo̱hó꞉nǫʔ); every other character still comes from Inter.
+const font = (px, weight = 400) => `${weight} ${px}px Inter, Geneva, "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif`;
 
 // Layout of the caption bands for an image `W` pixels wide.
 function layout(W, caption) {
@@ -49,7 +52,7 @@ function layout(W, caption) {
   const titleFs = Math.round(fs * 1.25);
   m.font = font(fs);
   const srcLines = wrap(m, caption.sources, W - 2 * pad);
-  const legendText = [caption.legend, caption.water, caption.pollution].filter(Boolean).join(' ');
+  const legendText = [caption.legend, caption.water, caption.pollution, caption.land].filter(Boolean).join(' ');
   const legendLines = legendText ? wrap(m, legendText, W - 2 * pad) : [];
   const footLines = wrap(m, caption.footer, W - 2 * pad);
   m.font = font(titleFs, 700); const tw = m.measureText(caption.title).width;

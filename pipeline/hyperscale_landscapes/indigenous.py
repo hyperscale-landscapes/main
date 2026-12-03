@@ -135,10 +135,14 @@ def site_release_check(site_props: dict) -> tuple[bool, str]:
 
 def public_view(ic: dict | None) -> dict | None:
     """The only part of indigenous_context that may enter a bundle, export or
-    manifest: tier, each Nation's own name, and quoted statements with sources."""
+    manifest: tier, each Nation's own name, quoted statements with sources, and
+    JC's site note (full and short), which is the project's text, not the Nation's."""
     if not ic:
         return None
     out = {"tier": effective_tier(ic), "nations": []}
+    note = ic.get("site_note")
+    if note and note.get("text"):
+        out["site_note"] = {k: note[k] for k in ("text", "short", "by", "date") if note.get(k)}
     for n in ic.get("nations", []):
         row = {"self_name": n["self_name"]}
         st = n.get("statement")

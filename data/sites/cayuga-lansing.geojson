@@ -6,7 +6,7 @@
     "name": "Lansing (former Cayuga coal plant), Tompkins County, NY",
     "site_role": "data centre",
     "region": "US-NY",
-    "dev_only": true,
+    "dev_only": false,
     "developer": "Cayuga Operating Company, LLC",
     "local_authority": "Town of Lansing",
     "local_authority_source": "municipal records and NYISO workbook (county)",
@@ -131,10 +131,25 @@
           "relation": "Cayuga people removed to Oklahoma (to be sourced from the Nation's own published history)"
         }
       ],
-      "contact_status": "none",
-      "contact_log": [],
+      "contact_status": "in dialogue",
+      "contact_log": [
+        {
+          "date": "2026-12-03",
+          "body": "Cayuga Nation",
+          "event": "notified"
+        }
+      ],
       "decided_by": "JC",
-      "decided_on": "2026-12-02"
+      "decided_on": "2026-12-02",
+      "site_note": {
+        "text": "The TeraWulf Cayuga data centre site (marketed as \"Lake Hawkeye Data\") is in the Town of Lansing, New York, on the eastern shore of Cayuga Lake. It is within the traditional homelands of the Gayogo̱hó꞉nǫʔ (Cayuga Nation), one of the five founding nations of the Haudenosaunee Confederacy.\n\nThe site is south of the 64,015-acre reservation recognised for the Cayuga Nation in the 1794 Treaty of Canandaigua, which the Nation continues to assert. The Cayuga were displaced from most of their homelands after the Sullivan–Clinton campaign of 1779 and the state land transactions that followed in the 1790s.\n\nThe site is privately held. It is leased to TeraWulf by Cayuga Operating Company and was formerly the Cayuga coal-fired power station. This note recognises the ongoing relationship of Gayogo̱hó꞉nǫʔ people to these lands and waters. It does not mean that the Cayuga Nation, or any Cayuga leadership body, has reviewed or endorsed this map or the research it is part of.",
+        "short": "Site lies within the traditional homelands of the Gayogo̱hó꞉nǫʔ (Cayuga Nation), Haudenosaunee Confederacy. No endorsement by the Cayuga Nation is implied.",
+        "by": "JC",
+        "date": "2026-12-03",
+        "sources_to_supply": [
+          "footnote 2 in JC's draft: the source for the Nation's continuing assertion of the 1794 Treaty of Canandaigua reservation"
+        ]
+      }
     }
   }
 }

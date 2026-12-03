@@ -633,7 +633,7 @@
     "indigenous_context": {
       "type": "object",
       "additionalProperties": false,
-      "description": "The tiered rule (JC, 2 Dec 2026; DATA_LICENCES.md). JC assigns the tier; code applies only the boundary test (a crossing forces Tier A) and the release gate. Only tier, self_name and quoted statements with their sources may leave this file.",
+      "description": "The tiered rule (JC, 2 Dec 2026; DATA_LICENCES.md). JC assigns the tier; code applies only the boundary test (a crossing forces Tier A) and the release gate. Only tier, self_name, quoted statements with their sources, and JC's site_note (text, short, by, date) may leave this file.",
       "required": [
         "tier",
         "boundary_intersects",
@@ -734,6 +734,19 @@
             "agreed",
             "declined"
           ]
+        },
+        "site_note": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "JC's note on the land the site is on (Tier B or C), in the project's voice, not the Nation's: shown in the site panel (text) and image captions (short). sources_to_supply lists citations still to be added; it never leaves this file.",
+          "required": ["text", "short", "by", "date"],
+          "properties": {
+            "text": {"type": "string", "minLength": 20},
+            "short": {"type": "string", "minLength": 10},
+            "by": {"type": "string"},
+            "date": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+            "sources_to_supply": {"type": "array", "items": {"type": "string"}}
+          }
         },
         "contact_log": {
           "type": "array",

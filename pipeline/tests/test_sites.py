@@ -111,7 +111,9 @@ def test_every_site_has_a_source_and_a_sane_extent():
 
 
 def check_us_bundle(b: dict, sid: str):
-    assert b["schema"].endswith("@7") and b["dev_only"] is True, sid
+    # the bundle's dev_only follows its site record; a public one has cleared the release gate
+    rec = json.loads((DATA / f"{sid}.geojson").read_text())["properties"]
+    assert b["schema"].endswith("@7") and b["dev_only"] is bool(rec.get("dev_only")), sid
     assert set(b["water"]) == {"hydrography"}, sid
     assert set(b["pollution"]) == {"tri", "nei", "eia860"}, sid
     assert b["pollution"]["tri"]["evidence"] == "REPORTED" and b["pollution"]["nei"]["evidence"] == "INVENTORY"
@@ -122,7 +124,7 @@ def check_us_bundle(b: dict, sid: str):
     n = b["imagery"]["naip"]
     assert n["screen_only"] and base64.b64decode(n["data"])[:3] == b"\xff\xd8\xff", sid
     assert "contact_log" not in json.dumps(b.get("indigenous")), sid
-    assert not {"remediation", "parcels", "wells", "mines"} & set(b), sid      # licences still to verify
+    assert not {"remediation", "parcels", "wells", "mines"} & set(b), sid      # verified 3 Dec 2026, not yet wired into bundles
     e = b["context"]["elevation"]
     assert e["registration"] == "vertex" and "Copernicus" in e["attribution"]
     assert "3D Elevation Program" in b["elevation"]["lidar"]["attribution"], sid

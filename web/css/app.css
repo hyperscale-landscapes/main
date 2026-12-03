@@ -6,11 +6,11 @@
 @font-face { font-family: "Inter"; font-weight: 400; font-display: swap;
   src: url("../vendor/fonts/inter-latin-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Inter"; font-weight: 400; font-display: swap;
-  src: url("../vendor/fonts/inter-latin-ext-400.woff2") format("woff2"); unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  src: url("../vendor/fonts/inter-latin-ext-400.woff2") format("woff2"); unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A788, U+A78A-A7FF; }   /* not U+A789 (꞉, as in Gayogo̱hó꞉nǫʔ): the subset draws it as a box */
 @font-face { font-family: "Inter"; font-weight: 700; font-display: swap;
   src: url("../vendor/fonts/inter-latin-700.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Inter"; font-weight: 700; font-display: swap;
-  src: url("../vendor/fonts/inter-latin-ext-700.woff2") format("woff2"); unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  src: url("../vendor/fonts/inter-latin-ext-700.woff2") format("woff2"); unicode-range: U+0100-024F, U+0259, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20CF, U+2113, U+2C60-2C7F, U+A720-A788, U+A78A-A7FF; }   /* not U+A789 (꞉, as in Gayogo̱hó꞉nǫʔ): the subset draws it as a box */
 
 :root {
   --paper: #ffffff;
@@ -312,3 +312,6 @@ footer.site .credits-wrap[open] > summary { margin-bottom: .5rem; }
   .map { min-height: max(340px, 60vh); }
   .dl-cols { grid-template-columns: var(--col); }
 }
+.site-facts .land-note { border-top: 1px solid var(--rule); padding-top: .6rem; margin-top: .9rem;
+  font-family: "Inter", Geneva, "Noto Sans", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif; }   /* Geneva / Noto: the ꞉ in Gayogo̱hó꞉nǫʔ */
+.site-facts .land-note summary { cursor: pointer; font-weight: 700; }

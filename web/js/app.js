@@ -235,7 +235,18 @@ async function chooseSite(entry) {
     ${row('Site area', p.stated_site_area_ha != null ? `${siteArea(p)}${by}` : null)}
     ${row('Planning stage', p.status ? esc(p.status) : 'not stated')}
     ${row(p.region === 'US-NY' ? 'Municipality' : 'Council', esc(p.local_authority))}
-  </dl><p>${esc(p.notes)}</p><p class="hint">${esc(p.verification || '')} The marker shows the reported location. Model area: ${esc(p.model_bbox_note || 'a box around the site')}</p><p>${links}</p>`;
+  </dl><p>${esc(p.notes)}</p><p class="hint">${esc(p.verification || '')} The marker shows the reported location. Model area: ${esc(p.model_bbox_note || 'a box around the site')}</p><p>${links}</p>${landNoteHtml(bundle)}`;
+}
+
+// The site note on Indigenous land (New York; indigenous.public_view): JC's
+// text, short version first, the full note behind a disclosure.
+function siteNote(bundle = state.bundle) { return bundle?.indigenous?.site_note || null; }
+function landNoteHtml(bundle) {
+  const n = siteNote(bundle);
+  if (!n) return '';
+  const paras = n.text.split(/\n\n+/).map(x => `<p>${esc(x)}</p>`).join('');
+  return `<div class="land-note" data-verbatim><p>${esc(n.short || '')}</p><details><summary>Read the full site note</summary>${paras}`
+    + `<p class="hint">Site note by ${esc(n.by === 'JC' ? 'Jamie Cross' : n.by)}, ${esc(n.date)}.</p></details></div>`;
 }
 
 $('search').onsubmit = async e => {
@@ -328,7 +339,7 @@ function showPreview() {
     scene = createScene($('view'));
     scene.setUnits(regionInfo(state.region).units);
     studio = mountStudio($('studio'), scene, {
-      caption: () => captionLines({ name: state.name, exaggeration: exaggerationText(), sources: sourcesText(), legend: boundaryLegend(), water: waterLegend(), pollution: pollutionLegend() }),
+      caption: () => captionLines({ name: state.name, exaggeration: exaggerationText(), sources: sourcesText(), legend: boundaryLegend(), water: waterLegend(), pollution: pollutionLegend(), land: siteNote()?.short }),
       filename: () => `${slug()}-${new Date().toISOString().slice(0, 10)}`,
       printColours: printColourMap, fontCSS: fontFaceCSS, layerList: () => $('layer-list'),
       alt: () => draftAlt({ name: state.name, report: state.model.model.report, exaggeration: exaggerationText(), surface: SURFACES[state.surface].label.toLowerCase() }),
@@ -635,7 +646,7 @@ $('dl-viewer').onclick = async () => {
       .filter(id => ELECTRICITY.includes(id) || model.layers[id]?.indices.length);
     const legend = shown.map(id => { const L = screenLayer(id); return { id, swatch: L.swatch, name: L.name, colour: L.colour_screen, why: L.why }; });
     const { w, h } = bboxSizeKm(state.bbox);
-    const caption = captionLines({ name: state.name, exaggeration: t('caption.exag', { x: opts.zExag }), sources: sourcesText(false), legend: boundaryLegend() });
+    const caption = captionLines({ name: state.name, exaggeration: t('caption.exag', { x: opts.zExag }), sources: sourcesText(false), legend: boundaryLegend(), land: siteNote()?.short });
     const blob = await buildViewer({
       model, legend, colours, printColours: printColourMap(), caption, zExag: opts.zExag, slug: slug(),
       seed: siteSeed(), view: { look: scene.view.look, brushwork: scene.view.brushwork, relief: scene.view.relief, crowns: scene.view.crowns, mist: { ...scene.view.mist }, contours: scene.view.contours, ctx: state.ctxView, labels: scene.labelsOn,

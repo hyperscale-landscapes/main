@@ -13,6 +13,7 @@ from hyperscale_landscapes import indigenous as ind
 
 DATA = Path(__file__).resolve().parents[2] / "data" / "sites"
 US = ["cayuga-lansing", "lysander", "tonawanda-coke", "ilion-remington", "kenwood-albany"]
+RELEASED = {"cayuga-lansing"}   # release gate cleared, 3 Dec 2026
 SCHEMA = json.loads((DATA / "schema.json").read_text())
 
 
@@ -22,11 +23,11 @@ def _site(i):
 
 # ------------------------------------------------------------------ schema and records
 
-def test_us_sites_validate_and_are_indexed_as_dev_only():
+def test_us_sites_validate_and_only_released_sites_are_public():
     idx = {s["id"]: s for s in json.loads((DATA / "index.json").read_text())["sites"]}
     for i in US:
         jsonschema.validate(_site(i), SCHEMA)
-        assert idx[i]["region"] == "US-NY" and idx[i]["dev_only"] is True, i
+        assert idx[i]["region"] == "US-NY" and idx[i]["dev_only"] is (i not in RELEASED), i
 
 
 def test_scottish_sites_have_no_region_and_still_validate():
@@ -125,8 +126,8 @@ def test_release_gate(tier, status, ok):
 def test_release_gate_refuses_an_undecided_tier_and_every_us_site_now():
     assert not ind.release_check({"tier": None, "proposed_tier": "C", "boundary_intersects": False,
                                   "decided_by": None, "contact_status": "agreed"})[0]
-    for i in US:   # contact is JC's; none has happened, so none may be released yet
-        assert not ind.release_check(_site(i)["properties"]["indigenous_context"])[0], i
+    for i in US:   # contact is JC's: Cayuga-Lansing in dialogue (3 Dec 2026); the rest undecided
+        assert ind.release_check(_site(i)["properties"]["indigenous_context"])[0] is (i in RELEASED), i
 
 
 def test_tier_a_keeps_nothing_inside_the_boundary():
@@ -155,6 +156,8 @@ def test_public_view_carries_no_contact_log_or_governance_detail():
     ic["contact_log"] = [{"date": "2026-12-10", "body": "Cayuga Nation", "event": "notified"}]
     ic["nations"][0]["statement"] = {"quote": "q", "source": "https://example.org/s", "date": "2026-01-01"}
     v = ind.public_view(ic)
+    note = v.pop("site_note")                      # JC's own text, shown as written
+    assert set(note) == {"text", "short", "by", "date"}   # sources_to_supply stays in the record
     s = json.dumps(v)
     assert "contact" not in s and "governing_bodies" not in s and "relation" not in s and "decided" not in s
     assert v["tier"] == "C" and v["nations"][0] == {"self_name": "Cayuga Nation", "statement": ic["nations"][0]["statement"]}

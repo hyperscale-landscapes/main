@@ -279,7 +279,7 @@
       "site_role": "data centre",
       "file": "cayuga-lansing.geojson",
       "region": "US-NY",
-      "dev_only": true,
+      "dev_only": false,
       "bundle": "cayuga-lansing.bundle.json.gz",
       "bundle_fetched": "2026-12-03"
     },
