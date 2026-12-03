@@ -290,6 +290,17 @@ Each one renders through the shared scene in `web/js/scene/`, either in the brow
 | **6 Dataset** | schema, validation workflow, Auchtertool file, TODO.md, issue form | CI rejects an invalid fixture and a fixture with personal-data fields. |
 | **7 Stretch** | SVG contour layers (registration holes, layer numbers), info-pack PDF, eras view, i18n scaffolding for gd/sco | — |
 
+| **8 North America, New York first** (US-NY brief, Dec 2026) | port audit and draft US legal basis (0c); the tiered Indigenous rule in code (boundary test, Tier A refused, release check); five dev-only NY sites; region switch; US providers; bundles @7; region-aware browser and Python build; release gate | Scottish outputs byte-identical (3MF hashes for Duns, Hunterston, Cockenzie); a NY area builds offline from fixtures; browser and Python agree on every bundle; `tools/release_gate.py` lists every open item. Public release waits on the gate. |
+
+**Phase 8: what was generalised.** One `regions/` package (pipeline) and `web/js/region.js` (browser) now decide, per region:
+the working CRS (British National Grid; UTM NAD83(2011) zones 17N/18N in New York), the elevation order (Scottish LiDAR or
+USGS 3DEP S1M first, then Copernicus), units (metric; or feet, miles and acres first with metric in brackets), date formats,
+the OS credit (British maps only), place search (Nominatim `countrycodes`) and the map's start view. A site's region is its
+record's `region` field (Scotland when absent), else the area's. Bundles carry `region` (@7); New York sections sit under
+their own keys (hydrography; TRI, NEI, EIA-860; NLCD; NAIP; the Indigenous public view) and are baked but, for water and
+pollution, not yet drawn. Not generalised yet: drawing the US water and pollution layers, NLCD leaf type in US tree typing,
+FEMA flood zones (unreachable here), surficial geology (ScienceBase 403).
+
 **Commits.** One logical step per commit, with British English messages. The GitHub repo is created and pushed **only after you approve this plan** (D10). Phase 1 work happens locally first. I'll ask before the first push.
 
 **Acceptance (brief §11).** The "Auchtertool GIF in under 3 min" target depends on the curated site loading from bundled data, so the default path makes **no** Overpass call. That means the Auchtertool feature data (OSM-derived, ODbL, small) is pre-baked into `data/sites/auchtertool-cato.features.json.gz` by the Python tier and refreshed by a scheduled workflow. It also makes the phone target realistic.

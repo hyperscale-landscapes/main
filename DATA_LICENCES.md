@@ -128,7 +128,10 @@ Boundary test run 3 Dec 2026 on the first five sites (provisional pins): only
 Each endpoint is opened and checked before the provider is written; the date is that
 check. Federal sources are US Government works (17 U.S.C. § 105): no licence is
 needed, and the credit is the publisher's own wording. Anything else stays **to verify**
-until checked against the publisher's terms.
+until checked against the publisher's terms. `tools/release_gate.py` lists every
+row here still **to verify**, with the 0c decision above, as items that must be
+cleared (or signed off by JC in `data/release_signoffs.json`) before any New York
+material is released.
 
 | Source | Used for | Endpoint (checked) | Licence | Attribution | Status |
 |---|---|---|---|---|---|
