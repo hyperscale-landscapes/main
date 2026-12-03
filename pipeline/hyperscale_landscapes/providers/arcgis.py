@@ -46,17 +46,20 @@ class RequestCache:
 class Client:
     """Cached, throttled GETs for one publisher."""
 
-    def __init__(self, cache_path: Path, label: str, max_in_flight: int = 4, fetch=None):
+    def __init__(self, cache_path: Path, label: str, max_in_flight: int = 4, fetch=None,
+                 attempts: int = 6, timeout: int = 120):
         self.cache, self.label = RequestCache(cache_path), label
+        self.attempts, self.timeout = attempts, timeout
         self.sem = threading.BoundedSemaphore(max_in_flight)
         self._fetch_impl = fetch      # tests inject a fake transport
 
-    def _fetch(self, url: str, timeout: int = 120) -> str:
+    def _fetch(self, url: str, timeout: int | None = None) -> str:
         if self._fetch_impl:
             return self._fetch_impl(url)
         require_online(self.label)
+        timeout = timeout or self.timeout
         last = None
-        for attempt in range(6):
+        for attempt in range(self.attempts):
             try:
                 with self.sem, urllib.request.urlopen(
                         urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=timeout) as r:
