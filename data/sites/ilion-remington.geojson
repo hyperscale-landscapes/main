@@ -6,7 +6,7 @@
     "name": "Ilion (former Remington Arms), Herkimer County, NY",
     "site_role": "data centre",
     "region": "US-NY",
-    "dev_only": true,
+    "dev_only": false,
     "developer": "Turin Hoefler Avenue LLC",
     "local_authority": "Village of Ilion",
     "local_authority_source": "municipal records and NYISO workbook (county)",
@@ -109,7 +109,7 @@
     },
     "model_bbox_note": "3.2 × 1.6 km (east–west × north–south) centred on the site marker; a modelling extent, not a site boundary.",
     "indigenous_context": {
-      "tier": null,
+      "tier": "C",
       "proposed_tier": "C",
       "boundary_intersects": false,
       "boundary_source": "Census TIGERweb AIANNHA (current), layers 2-4 (federal reservations, off-reservation trust lands, state reservations); queried 2026-12-03",
@@ -123,10 +123,16 @@
           "relation": "Nearest reservation, 31 km (TIGER); Mohawk Valley homeland to be sourced"
         }
       ],
-      "contact_status": "none",
-      "contact_log": [],
-      "decided_by": null,
-      "decided_on": null
+      "contact_status": "notified",
+      "contact_log": [
+        {
+          "date": "2026-12-04",
+          "body": "Oneida Indian Nation",
+          "event": "notified"
+        }
+      ],
+      "decided_by": "JC",
+      "decided_on": "2026-12-04"
     }
   }
 }

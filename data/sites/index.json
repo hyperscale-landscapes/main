@@ -315,7 +315,7 @@
       "site_role": "data centre",
       "file": "ilion-remington.geojson",
       "region": "US-NY",
-      "dev_only": true,
+      "dev_only": false,
       "bundle": "ilion-remington.bundle.json.gz",
       "bundle_fetched": "2026-12-03"
     },
@@ -327,7 +327,7 @@
       "site_role": "data centre",
       "file": "kenwood-albany.geojson",
       "region": "US-NY",
-      "dev_only": true,
+      "dev_only": false,
       "bundle": "kenwood-albany.bundle.json.gz",
       "bundle_fetched": "2026-12-03"
     }

@@ -13,7 +13,7 @@ from hyperscale_landscapes import indigenous as ind
 
 DATA = Path(__file__).resolve().parents[2] / "data" / "sites"
 US = ["cayuga-lansing", "lysander", "tonawanda-coke", "ilion-remington", "kenwood-albany"]
-RELEASED = {"cayuga-lansing"}   # release gate cleared, 3 Dec 2026
+RELEASED = {"cayuga-lansing", "ilion-remington", "kenwood-albany"}   # release gate cleared, 3 and 4 Dec 2026
 SCHEMA = json.loads((DATA / "schema.json").read_text())
 
 
