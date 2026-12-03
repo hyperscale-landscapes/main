@@ -205,6 +205,9 @@ def add_us_sections(bundle: dict, site: dict, site_id: str | None) -> dict:
     from .context import context_section
     from .providers import eia860, naip, nei, nlcd, tri, usgs_hydro
     bb, props = bundle["bbox"], site["properties"]
+    # A public US site (not dev_only) needs the release gate clear for it
+    from .release_gate import assert_public_ok
+    assert_public_ok(props)
     # Tier A refused; Tier B drops cultural features (indigenous.for_bake)
     elements, n, public = indigenous.for_bake(props, site_id, bundle["osm"]["elements"])
     if n:

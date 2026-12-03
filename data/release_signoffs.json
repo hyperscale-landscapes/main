@@ -1,0 +1,4 @@
+{
+  "about": "JC's sign-offs for the New York release gate (tools/release_gate.py). Add an entry under signed_off keyed by the gate item id, e.g. \"0c\": {\"by\": \"JC\", \"date\": \"2026-12-10\", \"note\": \"...\"}. Indigenous items cannot be signed off here: they clear only when the site record meets its tier.",
+  "signed_off": {}
+}

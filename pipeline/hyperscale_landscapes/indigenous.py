@@ -128,6 +128,11 @@ def release_check(ic: dict | None) -> tuple[bool, str]:
     return True, f"Tier {tier}, contact_status {status}"
 
 
+def site_release_check(site_props: dict) -> tuple[bool, str]:
+    """release_check for a site record (the release gate reads the record only through this)."""
+    return release_check(site_props.get("indigenous_context"))
+
+
 def public_view(ic: dict | None) -> dict | None:
     """The only part of indigenous_context that may enter a bundle, export or
     manifest: tier, each Nation's own name, and quoted statements with sources."""
