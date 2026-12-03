@@ -208,6 +208,13 @@ def add_us_sections(bundle: dict, site: dict, site_id: str | None) -> dict:
     # A public US site (not dev_only) needs the release gate clear for it
     from .release_gate import assert_public_ok
     assert_public_ok(props)
+    # Water relations arrive without members (web.ql's "out tags"): give
+    # them their clipped outline (osm_relations.py), before anything reads them
+    from .osm_relations import fill_water_relations
+    bundle["osm"]["elements"], filled = fill_water_relations(bundle["osm"]["elements"], bb,
+                                                             lambda q: overpass_query(q, timeout=240))
+    if filled:
+        bundle["osm"]["water_relations_filled"] = filled
     # Tier A refused; Tier B drops cultural features (indigenous.for_bake)
     elements, n, public = indigenous.for_bake(props, site_id, bundle["osm"]["elements"])
     if n:
