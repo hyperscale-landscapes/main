@@ -89,3 +89,37 @@ def test_offline_viewer(offline_cache, tmp_path):
     assert "terrain" in D["layers"] and D["caption"]["disclosure"].startswith("Height exaggerated")
     assert "OpenStreetMap" in D["caption"]["sources"]
     assert D["drape"].startswith("data:image/jpeg;base64,")
+
+
+def test_offline_viewer_all_layers(offline_cache, tmp_path, monkeypatch):
+    """With all_layers the viewer carries the height grid and the bundle's
+    screen sections, packed as the web app packs them."""
+    import base64
+    import gzip
+    import re
+    from hyperscale_landscapes import pipeline
+    bb = {k: FIXTURE_BBOX[k] for k in ("min_lat", "max_lat", "min_lon", "max_lon")}
+    fake = {"bbox": bb, "props": {"trees": {"count": 0}, "turbines": [], "supports": [], "lines": []},
+            "water": {"supply_catchments": {}}, "pollution": {"spri": {}, "naei": {}}, "context": {"pad_m": 1600}}
+    monkeypatch.setattr(pipeline, "_screen_bundle", lambda opts, out_dir: fake)
+    m = build(BuildOptions(**FIXTURE_BBOX, elevation="srtm", viewer=True, all_layers=True, labels=False,
+                           name="Fixture", cache_dir=str(offline_cache), out_dir=str(tmp_path)))
+    html = open(m["outputs"]["viewer"], encoding="utf-8").read()
+    D = json.loads(re.search(r'<script id="terrain-data" type="application/json">(.*?)</script>', html, re.S).group(1))
+    raw = gzip.decompress(base64.b64decode(D["geom"]))
+    g = D["grid"]
+    assert {"mmPerM", "nx", "ny", "dx", "dy"} <= set(g)
+    o, n, t = D["layout"]["heights"]
+    assert t == "float32" and o % 4 == 0 and n == g["nx"] * g["ny"] * 4
+    assert abs(g["dx"] * (g["nx"] - 1) - g["Wmm"]) < 1e-6
+    for k in ("props", "water", "pollution", "context"):
+        o, n, t = D["layout"][k]
+        assert t == "json"
+        json.loads(raw[o:o + n])
+    o, n, _ = D["layout"]["context"]
+    assert json.loads(raw[o:o + n])["model_bbox"] == bb
+    o, n, _ = D["layout"]["water"]
+    assert set(json.loads(raw[o:o + n])) == {"section", "layers"}
+    assert D["relief"]["zExag"] == 2
+    for v in D["layout"].values():     # every typed array is aligned to its element size
+        assert v[2] == "json" or v[0] % 4 == 0

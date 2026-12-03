@@ -107,40 +107,56 @@ def bake(site_id: str, reuse: bool = False) -> dict:
             bundle.pop(k, None)
         lidar = bundle["elevation"].get("lidar")
     else:
-        q = (data_dir() / "overpass" / "web.ql").read_text().replace(
-            "{{bbox}}", f"{bb['min_lat']},{bb['min_lon']},{bb['max_lat']},{bb['max_lon']}")
-        osm = overpass_query(q, timeout=240)
-        lidar = lidar_grid(bb)
-        elevation, elev_attr = {}, "elevation: Mapzen Terrain Tiles"
-        if lidar:
-            elevation["lidar"] = lidar
-            elev_attr = lidar["attribution"]
-        else:
-            tiles = {}
-            for z, x, y in tiles_for(bb):
-                req = urllib.request.Request(TERRARIUM.format(z=z, x=x, y=y), headers={"User-Agent": USER_AGENT})
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    tiles[f"{z}/{x}/{y}"] = base64.b64encode(r.read()).decode()
-            elevation.update({"zoom": ZOOM, "tiles": tiles})
-        bundle = {"schema": SCHEMA, "site": site_id,
-                  "query": "web-v2", "fetched": time.strftime("%Y-%m-%d"),
-                  "bbox": bb,   # the app ignores a bundle whose area differs from the site's
-                  "attribution": f"© OpenStreetMap contributors; {elev_attr}",
-                  "osm": osm, "elevation": elevation}
+        bundle = base_bundle(bb, site_id)
         _write(out, bundle)     # trees and structures read the site's OSM from the bundle on disk
+        lidar = bundle["elevation"].get("lidar")
     base_bytes = len(gzip.compress(json.dumps(bundle, separators=(",", ":")).encode(), 9))
-    bundle["props"] = props_section(site_id, site, bb, bundle["osm"]["elements"])
-    bundle["subsurface"] = subsurface_section(site, bb)
-    from .context import context_section
-    bundle["context"] = context_section(site, bundle)
-    bundle["water"] = water_section(site)
-    bundle["pollution"] = pollution_section(site)
+    add_sections(bundle, site, site_id)
     data = _write(out, bundle)
     _index(sites, site_id, out, bundle)
     return {"file": str(out), "bytes": len(data), "added_bytes": len(data) - base_bytes,
             "trees": bundle["props"]["trees"]["count"], "turbines": len(bundle["props"]["turbines"]),
             "supports": len(bundle["props"]["supports"]), "elevation": lidar["source"] if lidar else "terrarium",
             "elements": len(bundle["osm"].get("elements", []))}
+
+
+def base_bundle(bb: dict, site_id: str | None) -> dict:
+    """OSM (the shared web query) and elevation for a model bbox: the part of
+    a bundle the print model is built from."""
+    q = (data_dir() / "overpass" / "web.ql").read_text().replace(
+        "{{bbox}}", f"{bb['min_lat']},{bb['min_lon']},{bb['max_lat']},{bb['max_lon']}")
+    osm = overpass_query(q, timeout=240)
+    lidar = lidar_grid(bb)
+    elevation, elev_attr = {}, "elevation: Mapzen Terrain Tiles"
+    if lidar:
+        elevation["lidar"] = lidar
+        elev_attr = lidar["attribution"]
+    else:
+        tiles = {}
+        for z, x, y in tiles_for(bb):
+            req = urllib.request.Request(TERRARIUM.format(z=z, x=x, y=y), headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                tiles[f"{z}/{x}/{y}"] = base64.b64encode(r.read()).decode()
+        elevation.update({"zoom": ZOOM, "tiles": tiles})
+    return {"schema": SCHEMA, "site": site_id,
+            "query": "web-v2", "fetched": time.strftime("%Y-%m-%d"),
+            "bbox": bb,   # the app ignores a bundle whose area differs from the site's
+            "attribution": f"© OpenStreetMap contributors; {elev_attr}",
+            "osm": osm, "elevation": elevation}
+
+
+def add_sections(bundle: dict, site: dict, site_id: str | None) -> dict:
+    """The screen sections (@3–@6): props, subsurface, context, water and
+    pollution. `site` needs only properties.model_bbox (an area that is not a
+    curated site passes site_id None)."""
+    from .context import context_section
+    bb = bundle["bbox"]
+    bundle["props"] = props_section(site_id, site, bb, bundle["osm"]["elements"])
+    bundle["subsurface"] = subsurface_section(site, bb)
+    bundle["context"] = context_section(site, bundle)
+    bundle["water"] = water_section(site)
+    bundle["pollution"] = pollution_section(site)
+    return bundle
 
 
 def bake_context(site_id: str) -> dict:
@@ -301,13 +317,16 @@ def decode_trees(t: dict) -> dict:
             "crown_r": [r[5] * t["crown_r_unit_m"] for r in rec]}
 
 
-def props_section(site_id: str, site: dict, bb: dict, elements: list) -> dict:
+def props_section(site_id: str | None, site: dict, bb: dict, elements: list) -> dict:
+    """Trees, turbines and power-line supports in the app frame. With no
+    site_id (an area that is not a curated site) the trees are found from the
+    bbox and the elements given."""
     from pyproj import Transformer
     from . import structures, trees
 
     to_xy, W, H = app_projection(bb)
     r1 = lambda v: round(v, 1)
-    t = trees.typed_for_site(site_id)
+    t = trees.typed_for_site(site_id) if site_id else trees.typed_for_area(bb, elements)
     lon, lat = Transformer.from_crs("EPSG:27700", "EPSG:4326", always_xy=True).transform(t["x"], t["y"])
     xs, ys, keep = [], [], []
     for i, (a, b) in enumerate(zip(lon, lat)):
@@ -401,6 +420,9 @@ def lidar_grid(bb: dict) -> dict | None:
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if "-h" in args or "--help" in args:
+        print(__doc__)
+        raise SystemExit(0)
     reuse, context_only, power_only = "--reuse" in args, "--context" in args, "--context-power" in args
     for sid in [a for a in args if not a.startswith("--")] or ["auchtertool-cato"]:
         if "--water" in args:

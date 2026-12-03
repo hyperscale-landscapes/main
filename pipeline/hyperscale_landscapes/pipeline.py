@@ -51,6 +51,7 @@ M_PER_DEG_LAT = 111_320.0
 # Never above ~80 m (../CLAUDE.md); narrower suits canals.
 RIVER_FILTER_BUFFER_M = 20.0
 RIVER_FILTER_BUFFER_MAX_M = 80.0
+SEA_RAISE_MM = 0.3          # the level sea sits this far above the sea floor in print
 
 DEFAULT_COLOURS = {
     "land":      "#8B7355",
@@ -103,6 +104,8 @@ class BuildOptions:
     pegs: bool = True                 # pylons and wind turbines as pegs
     labels: bool = True               # engraved base labels
     viewer: bool = False              # also write the offline 3D viewer (HTML)
+    all_layers: bool = False          # viewer: also trees, structures, geology, context, water, pollution
+    site: str | None = None           # curated site id (its bundle supplies the viewer's layers)
 
     @property
     def bbox_id(self) -> str:
@@ -423,6 +426,15 @@ def _build_core(opts, out_dir: Path, cache_dir: Path, hook=None):
     elev_natural_presea = gaussian_filter(elev_pre_sea, sigma=1.0)
     elev_water_base = (elev_natural_presea - elev_natural.min()) * opts.z_exag
     elev_water_z = elev_water_base - z_offset
+    if n_sea > 0:
+        # The sea is level: LiDAR over open water is noise (survey-pass
+        # stripes, here down to -0.3 m), and following it let the sea floor
+        # (flattened to 0 m above) show through the water as dark streaks.
+        # Same rule as the web builder: sea at sea level, 0.3 mm proud of
+        # the floor in print (MM.raise.water in web/js/geom/model.js).
+        world_to_mm = opts.print_size / max(WIDTH_M, HEIGHT_M)
+        sea_level_z = (0.0 - elev_natural.min()) * opts.z_exag - z_offset
+        elev_water_z = np.where(sea_mask, sea_level_z + SEA_RAISE_MM / world_to_mm, elev_water_z)
 
     log.info("Elevation z range (units): %.2f–%.2f", elev_z.min(), elev_z.max())
     max_carve_depth = (elev_water_z - elev_z).max()
@@ -839,7 +851,31 @@ def _build_core(opts, out_dir: Path, cache_dir: Path, hook=None):
         "elevation_range_m": [float(elev_grid.min()), float(elev_grid.max())],
         "cell_m": float(cell_m),
         "n_sea": len(sea_polys),
+        # the terrain top as the web model's height grid (print mm, row 0 north)
+        # for placing the viewer's screen layers; and what turns it back into
+        # metres (web/js/app.js reliefOf)
+        "heights_mm": (elev_z * scale - origin[2]).astype(np.float32),
+        "relief_min_m": float(elev_natural.min() + z_offset / opts.z_exag),
     }
+
+
+def _screen_bundle(opts: BuildOptions, out_dir: Path) -> dict:
+    """The screen layers for the viewer: a curated site's own bundle when it
+    covers exactly this area, else an area bundle baked into out_dir."""
+    import gzip
+    from .area import area_bundle
+    from .paths import data_dir
+    bb = {"min_lat": opts.min_lat, "max_lat": opts.max_lat, "min_lon": opts.min_lon, "max_lon": opts.max_lon}
+    if opts.site:
+        f = data_dir() / "sites" / f"{opts.site}.bundle.json.gz"
+        if f.exists():
+            b = json.loads(gzip.decompress(f.read_bytes()))
+            if b.get("bbox") == bb:
+                log.info("Viewer layers from the site bundle %s", f.name)
+                return b
+    b, path = area_bundle(bb, opts.name, out_dir, force=opts.force)
+    log.info("Viewer layers from the area bundle %s", path)
+    return b
 
 
 def _phase2_hook(ctx, *, terrain, bld_meshes, bld_info, road_meshes, water_meshes):
@@ -985,10 +1021,14 @@ def build(opts: BuildOptions) -> dict:
     if opts.viewer:
         from .export.viewer import write_viewer
         out_viewer = out_dir / f"viewer_{opts.bbox_id}.html"
+        bundle = None
+        if opts.all_layers:
+            bundle = _screen_bundle(opts, out_dir)
         size = write_viewer(out_viewer, layer_meshes=meshes, opts=opts, preset=preset,
                             features=info.get("feature_list"), sources_text=attribution,
                             disclosure=exaggeration_note(opts),
-                            report={"buildings": r["counts"].get("buildings", 0)})
+                            report={"buildings": r["counts"].get("buildings", 0)},
+                            heights=r["heights_mm"], relief_min_m=r["relief_min_m"], bundle=bundle)
         log.info("Viewer -> %s (%.1f MB)", out_viewer, size / 1e6)
 
     # ---- Printability check (land is the structural body) ----

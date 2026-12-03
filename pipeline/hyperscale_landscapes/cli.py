@@ -118,6 +118,10 @@ def _build_parser() -> argparse.ArgumentParser:
     b.add_argument("--no_labels", action="store_true", help="No engraved base labels")
     b.add_argument("--viewer", action="store_true",
                    help="Also write the offline interactive 3D viewer (one HTML file)")
+    b.add_argument("--all_layers", action="store_true",
+                   help="With --viewer: also trees, pylons and turbines, geology, water, pollution and "
+                        "the land round the model, as a curated site has them (for an area that is not "
+                        "a curated site they are baked once into --out_dir; slow the first time)")
     b.add_argument("-q", "--quiet", action="store_true")
 
     s = sub.add_parser("sites", help="Curated sites")

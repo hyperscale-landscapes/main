@@ -79,6 +79,13 @@ def web_dir() -> Path:
     return d
 
 
+def _width_m(opts) -> float:
+    """The model's width in metres (web/js/geo.js makeProjection)."""
+    import math
+    mid = (opts.min_lat + opts.max_lat) / 2
+    return (opts.max_lon - opts.min_lon) * 111_320.0 * math.cos(math.radians(mid))
+
+
 def _data_url(text: str) -> str:
     return "data:text/javascript;base64," + base64.b64encode(text.encode()).decode()
 
@@ -111,15 +118,26 @@ def landcover_drape(features, bbox, width_px=2048):
 
 
 def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
-                 sources_text: str, disclosure: str, report: dict) -> int:
+                 sources_text: str, disclosure: str, report: dict,
+                 heights=None, relief_min_m: float | None = None, bundle: dict | None = None) -> int:
+    """`heights`: the terrain top as a print-mm grid (row 0 north), needed to
+    place the screen layers. `bundle`: a site or area bundle whose screen
+    sections (props, subsurface, context, water, pollution) are packed as the
+    web app packs them."""
     from ..paths import load_layers
     layers_meta = load_layers()
     parts, layout, ids, offset = [], {}, [], 0
 
     def add(key, arr, typ):
         nonlocal offset
-        b = arr.tobytes()
+        if offset % 4:      # typed arrays must start on a multiple of their element size
+            pad = 4 - offset % 4
+            parts.append(bytes(pad)); offset += pad
+        b = arr.tobytes() if hasattr(arr, "tobytes") else arr
         layout[key] = [offset, len(b), typ]; parts.append(b); offset += len(b)
+
+    def add_json(key, obj):
+        add(key, json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode(), "json")
 
     for lid, m in layer_meshes.items():
         if m is None or not len(m.faces):
@@ -127,10 +145,32 @@ def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
         ids.append(lid)
         add(f"{lid}_p", np.asarray(m.vertices, dtype=np.float32), "float32")
         add(f"{lid}_i", np.asarray(m.faces, dtype=np.uint32), "uint32")
-    geom = base64.b64encode(gzip.compress(b"".join(parts), 9)).decode()
 
     terrain = layer_meshes["terrain"]
     ext = np.asarray(terrain.vertices).max(axis=0)
+    grid = {"Wmm": float(ext[0]), "Hmm": float(ext[1])}
+    if heights is not None:
+        ny, nx = heights.shape
+        grid.update(mmPerM=float(ext[0]) / _width_m(opts), nx=int(nx), ny=int(ny),
+                    dx=float(ext[0]) / (nx - 1), dy=float(ext[1]) / (ny - 1))
+        add("heights", np.ascontiguousarray(heights, dtype=np.float32), "float32")
+    if bundle:
+        if heights is None:
+            raise ValueError("offline viewer: a bundle's layers need the height grid")
+        bb = bundle["bbox"]
+        if bundle.get("props"):
+            add_json("props", bundle["props"])
+        if bundle.get("subsurface"):
+            add_json("subsurface", bundle["subsurface"])
+        if bundle.get("water"):
+            add_json("water", {"section": bundle["water"], "layers": layers_meta["water"].get("sublayers")})
+        if bundle.get("pollution"):
+            breaks = data_dir() / "naei_breaks.json"
+            add_json("pollution", {"section": bundle["pollution"], "layers": layers_meta["pollution"].get("sublayers"),
+                                   "breaks": json.loads(breaks.read_text()) if breaks.exists() else None})
+        if bundle.get("context"):
+            add_json("context", {**bundle["context"], "model_bbox": bb})
+    geom = base64.b64encode(gzip.compress(b"".join(parts), 9)).decode()
     name = opts.name or "Terrain model"
     lt = time.localtime(); date = f"{lt.tm_mday} {time.strftime('%B %Y', lt)}"
     caption = {"title": name, "disclosure": disclosure, "sources": sources_text,
@@ -142,7 +182,9 @@ def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
     bb = {"min_lat": opts.min_lat, "max_lat": opts.max_lat, "min_lon": opts.min_lon, "max_lon": opts.max_lon}
     D = {
         "schema": "hyperscale-landscapes/viewer@1", "layers": ids, "layout": layout, "geom": geom,
-        "grid": {"Wmm": float(ext[0]), "Hmm": float(ext[1])},
+        "grid": grid,
+        "relief": ({"base": opts.base, "zExag": opts.z_exag, "minM": relief_min_m}
+                   if heights is not None and relief_min_m is not None else None),
         "colours": colours, "printColours": print_colours,
         "legend": [{"id": l, "name": layers_meta[l]["name"], "colour": layers_meta[l]["colour_screen"],
                     "why": layers_meta[l]["why"]} for l in shown],
