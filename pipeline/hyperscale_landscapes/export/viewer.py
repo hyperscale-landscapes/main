@@ -119,11 +119,16 @@ def landcover_drape(features, bbox, width_px=2048):
 
 def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
                  sources_text: str, disclosure: str, report: dict,
-                 heights=None, relief_min_m: float | None = None, bundle: dict | None = None) -> int:
+                 heights=None, relief_min_m: float | None = None, bundle: dict | None = None,
+                 screen: dict | None = None, vectors: dict | None = None, water_fill=None) -> int:
     """`heights`: the terrain top as a print-mm grid (row 0 north), needed to
     place the screen layers. `bundle`: a site or area bundle whose screen
     sections (props, subsurface, context, water, pollution) are packed as the
-    web app packs them."""
+    web app packs them. `screen`: screen-only meshes in print mm (the
+    electricity groups, line strips and pegs); `vectors`: the painted looks'
+    line work (geometry/vectors.py); `water_fill`: the water's fill level on
+    the height grid (NaN off the water), which the painted looks need to draw
+    water. All as web/js/geom/model.js makes them."""
     from ..paths import load_layers
     layers_meta = load_layers()
     parts, layout, ids, offset = [], {}, [], 0
@@ -146,6 +151,16 @@ def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
         add(f"{lid}_p", np.asarray(m.vertices, dtype=np.float32), "float32")
         add(f"{lid}_i", np.asarray(m.faces, dtype=np.uint32), "uint32")
 
+    screen_ids = []
+    for sid, m in (screen or {}).items():
+        if m is None or not len(m.faces):
+            continue
+        screen_ids.append(sid)
+        add(f"screen:{sid}_p", np.asarray(m.vertices, dtype=np.float32), "float32")
+        add(f"screen:{sid}_i", np.asarray(m.faces, dtype=np.uint32), "uint32")
+    if vectors:
+        add_json("vectors", vectors)
+
     terrain = layer_meshes["terrain"]
     ext = np.asarray(terrain.vertices).max(axis=0)
     grid = {"Wmm": float(ext[0]), "Hmm": float(ext[1])}
@@ -154,6 +169,8 @@ def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
         grid.update(mmPerM=float(ext[0]) / _width_m(opts), nx=int(nx), ny=int(ny),
                     dx=float(ext[0]) / (nx - 1), dy=float(ext[1]) / (ny - 1))
         add("heights", np.ascontiguousarray(heights, dtype=np.float32), "float32")
+        if water_fill is not None and vectors:
+            add("waterFill", np.ascontiguousarray(water_fill, dtype=np.float32), "float32")
     if bundle:
         if heights is None:
             raise ValueError("offline viewer: a bundle's layers need the height grid")
@@ -176,18 +193,42 @@ def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
     caption = {"title": name, "disclosure": disclosure, "sources": sources_text,
                "footer": f"Made {date} with Hyperscale Landscapes",
                "top": f"{name} · {disclosure} · {sources_text.split(';')[0]} and others · {date}"}
-    shown = [l for l in ["terrain", "water", "buildings", "roads", "rail", "power", "residues", "receptors"] if l in ids]
+    strings = web_dir() / "data/i18n/en-GB.json"
+    text = json.loads(strings.read_text()) if strings.exists() else {}
     colours = {k: v["colour_screen"] for k, v in layers_meta.items()}
+    if layers_meta.get("rail", {}).get("colour_screen_disused"):
+        colours["railDisused"] = layers_meta["rail"]["colour_screen_disused"]
+    legend = []
+    for lid in ["terrain", "water", "buildings", "roads", "rail", "power", "residues", "receptors"]:
+        if lid == "power" and screen_ids:
+            # The print's Power layer is the electricity rows on screen, as in
+            # the web app (app.js electricityRows): a group with features in
+            # the model, or generation / transmission with turbines / pylons
+            # among the bundle's 3D props.
+            from ..geometry.layers import power_group
+            n = {}
+            for f in features or []:
+                if f["layer"] == "power":
+                    n[power_group(f["kind"])] = n.get(power_group(f["kind"]), 0) + 1
+            P = (bundle or {}).get("props") or {}
+            P_ = layers_meta["power"]
+            for g in ("generation", "storage", "substations", "transmission"):
+                if n.get(g) or (g == "generation" and P.get("turbines")) or (g == "transmission" and P.get("supports")):
+                    legend.append({"id": g, "swatch": "power", "name": text.get(f"layer.{g}", g),
+                                   "colour": P_["colour_screen"],
+                                   "why": f"{text.get(f'layer.{g}.why', P_['why'])} {text.get('layer.power.print', '')}".strip()})
+        elif lid in ids:
+            legend.append({"id": lid, "name": layers_meta[lid]["name"], "colour": layers_meta[lid]["colour_screen"],
+                           "why": layers_meta[lid]["why"]})
     print_colours = {l: o["colour"] for o in preset["objects"] for l in o["layers"]}
     bb = {"min_lat": opts.min_lat, "max_lat": opts.max_lat, "min_lon": opts.min_lon, "max_lon": opts.max_lon}
     D = {
-        "schema": "hyperscale-landscapes/viewer@1", "layers": ids, "layout": layout, "geom": geom,
+        "schema": "hyperscale-landscapes/viewer@1", "layers": ids, "screen": screen_ids, "layout": layout, "geom": geom,
         "grid": grid,
         "relief": ({"base": opts.base, "zExag": opts.z_exag, "minM": relief_min_m}
                    if heights is not None and relief_min_m is not None else None),
         "colours": colours, "printColours": print_colours,
-        "legend": [{"id": l, "name": layers_meta[l]["name"], "colour": layers_meta[l]["colour_screen"],
-                    "why": layers_meta[l]["why"]} for l in shown],
+        "legend": legend,
         "caption": caption, "zExag": opts.z_exag,
         "sub": (f"{opts.min_lat:.3f}–{opts.max_lat:.3f}°N, {abs(opts.max_lon):.3f}–{abs(opts.min_lon):.3f}°W · "
                 f"from the {opts.print_size:g} mm print model (full resolution)"),
@@ -200,8 +241,7 @@ def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
     w = web_dir()
     # Interface strings (legend notes, layer names) as the web app packs them;
     # the viewer falls back to the key for any string missing here.
-    strings = w / "data/i18n/en-GB.json"
-    D["text"] = json.loads(strings.read_text()) if strings.exists() else {}
+    D["text"] = text
     mods = modules(w)
     key_of = {rel: spec for spec, rel in mods.items()}
     imports = {spec: _data_url(rewrite((w / rel).read_text(), rel, key_of)) for spec, rel in mods.items()}

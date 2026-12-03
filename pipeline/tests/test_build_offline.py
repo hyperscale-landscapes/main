@@ -123,3 +123,24 @@ def test_offline_viewer_all_layers(offline_cache, tmp_path, monkeypatch):
     assert D["relief"]["zExag"] == 2
     for v in D["layout"].values():     # every typed array is aligned to its element size
         assert v[2] == "json" or v[0] % 4 == 0
+    # the painted looks' line work and the screen-only electricity meshes, as
+    # the web app packs them (without them the viewer showed the print's
+    # power strips and pylon pegs under the 3D pylons)
+    o, n, _ = D["layout"]["vectors"]
+    vec = json.loads(raw[o:o + n])
+    assert {"roads", "rail", "powerLines", "footprints", "powerPoints", "lakes", "waterways"} <= set(vec)
+    assert vec["roads"] and vec["footprints"]
+    # print mm, in the model's frame (footprints are clipped to it; roads run
+    # on past the edge, as in the web app)
+    xs = [x for f in vec["footprints"] for x in f["rings"][0][0::2]]
+    ys = [y for f in vec["footprints"] for y in f["rings"][0][1::2]]
+    assert -0.5 < min(xs) and max(xs) < g["Wmm"] + 0.5 and -0.5 < min(ys) and max(ys) < g["Hmm"] + 0.5
+    for sid in D["screen"]:
+        assert f"screen:{sid}_p" in D["layout"] and f"screen:{sid}_i" in D["layout"]
+    assert set(D["screen"]) <= {"powerGen", "powerStore", "powerSubs", "powerGrid", "powerLines", "genPegs", "gridPegs"}
+    o, n, t = D["layout"]["waterFill"]      # painted water needs it (else the sea shows as land)
+    assert t == "float32" and n == g["nx"] * g["ny"] * 4
+    rows = [L["id"] for L in D["legend"]]
+    if D["screen"]:
+        assert "power" not in rows        # the electricity rows stand in for it
+        assert set(rows) & {"generation", "storage", "substations", "transmission"}

@@ -20,6 +20,7 @@ occupy the same volume.
 from __future__ import annotations
 
 import logging
+import re
 
 import numpy as np
 import trimesh
@@ -55,6 +56,18 @@ RECEPTOR_AMENITIES = {"school", "kindergarten", "college", "university",
 POWER_AREA_KINDS = {"substation", "plant", "generator", "battery", "switch",
                     "transformer", "converter", "compensator"}
 POWER_LINE_KINDS = {"line", "minor_line"}
+# The screen's electricity groups (web/js/geom/model.js powerGroup): screen
+# only, the print keeps one Power layer.
+SUBSTATION_KINDS = {"substation", "transformer", "switch", "switchgear", "converter",
+                    "compensator", "busbar", "bay"}
+
+
+def power_group(kind: str | None) -> str:
+    if kind == "battery":
+        return "storage"
+    if re.match(r"^(generator|plant)\b", kind or ""):
+        return "generation"
+    return "substations" if kind in SUBSTATION_KINDS else "transmission"
 
 
 def _project_geom(geom, project_arr):
@@ -106,8 +119,13 @@ def _slabs(geom, ctx, raise_mm, name):
     return out
 
 
-def build_layers(ctx, features, bld_meshes, bld_info, *, pegs=True):
-    """Return ({layer: [meshes]}, remaining building meshes, info dict)."""
+def build_layers(ctx, features, bld_meshes, bld_info, *, pegs=True, screen=False):
+    """Return ({layer: [meshes]}, remaining building meshes, info dict).
+
+    With ``screen``, info["screen"] also holds the viewer's screen-only power
+    meshes (the print's Power cells split into the four electricity groups,
+    the line strips, and the pegs by group, as web/js/geom/model.js builds
+    them) and the building footprints with their receptor flag."""
     project_arr = ctx["project_arr"]
     sample_elev = ctx["sample_elev"]
     w2mm = ctx["world_to_mm"]
@@ -144,6 +162,7 @@ def build_layers(ctx, features, bld_meshes, bld_info, *, pegs=True):
     # ---------------- Power ----------------
     proposed_like = ("proposed", "construction")
     areas, outlines, lines = [], [], []
+    group_polys: dict[str, list] = {"generation": [], "storage": [], "substations": []}
     for f, g in of("power"):
         polys = _polys(g)
         if f["kind"] in POWER_LINE_KINDS and g.geom_type in ("LineString", "MultiLineString"):
@@ -153,7 +172,9 @@ def build_layers(ctx, features, bld_meshes, bld_info, *, pegs=True):
         elif g.geom_type == "Point" and f["kind"] in ("substation", "battery", "plant"):
             # Mapped as a node only: draw a minimum-size square pad.
             side = max(25.0, 2.0 / w2mm)
-            areas.append(box(g.x - side / 2, g.y - side / 2, g.x + side / 2, g.y + side / 2))
+            polys = [box(g.x - side / 2, g.y - side / 2, g.x + side / 2, g.y + side / 2)]
+            areas.extend(polys)
+        group_polys.get(power_group(f["kind"]), []).extend(polys)
     power_pegs = []
     if pegs:
         for f, g in of("power", lambda f, g: g.geom_type == "Point"):
@@ -161,13 +182,13 @@ def build_layers(ctx, features, bld_meshes, bld_info, *, pegs=True):
             if kind == "tower":
                 h_m = _num(f["tags"].get("height"), 30.0)
                 h_mm = float(np.clip(h_m * opts.building_exag * w2mm, 1.5, 4.0))
-                power_pegs.append((g, PEG_MM, h_mm))
+                power_pegs.append((g, PEG_MM, h_mm, "transmission"))
             elif kind.startswith("generator:wind"):
                 h_m = _num(f["tags"].get("height"), 80.0)
                 h_mm = float(np.clip(h_m * opts.building_exag * w2mm, 2.0, 6.0))
-                power_pegs.append((g, TURBINE_PEG_MM, h_mm))
+                power_pegs.append((g, TURBINE_PEG_MM, h_mm, "generation"))
     peg_cut = unary_union([Point(g.x, g.y).buffer(s / w2mm * 0.75, cap_style=3)
-                           for g, s, _ in power_pegs]) if power_pegs else Polygon()
+                           for g, s, _, _ in power_pegs]) if power_pegs else Polygon()
 
     line_width = {"line": max(10.0, min_w * 1.25), "minor_line": max(6.0, min_w)}
     line_geoms = []
@@ -185,11 +206,28 @@ def build_layers(ctx, features, bld_meshes, bld_info, *, pegs=True):
     layers["power"] += _slabs(power_shape, ctx, PAD_RAISE_MM, "power")
     lines_shape = power_lines.difference(occupied).difference(power_shape).difference(peg_cut)
     layers["power"] += _slabs(lines_shape, ctx, LINE_RAISE_MM, "power lines")
-    for g, side_mm, h_mm in power_pegs:
+    for g, side_mm, h_mm, _ in power_pegs:
         if water.contains(g):
             continue
         layers["power"].append(_peg((g.x, g.y), side_mm / w2mm, h_mm / w2mm,
                                     sample_elev, bury))
+    if screen:
+        # Each power cell goes to the group whose shape drew it (generation,
+        # then storage, then substations); the rest is transmission.
+        scr: dict[str, list] = {}
+        rest = power_shape
+        for grp, key in (("generation", "powerGen"), ("storage", "powerStore"),
+                         ("substations", "powerSubs")):
+            if group_polys[grp] and not rest.is_empty:
+                gs = make_valid(unary_union(group_polys[grp]))
+                scr[key] = _slabs(rest.intersection(gs), ctx, PAD_RAISE_MM, f"screen {key}")
+                rest = rest.difference(gs)
+        scr["powerGrid"] = _slabs(rest, ctx, PAD_RAISE_MM, "screen powerGrid") if not rest.is_empty else []
+        scr["powerLines"] = _slabs(lines_shape, ctx, LINE_RAISE_MM, "screen powerLines")
+        for grp, key in (("generation", "genPegs"), ("transmission", "gridPegs")):
+            scr[key] = [_peg((g.x, g.y), s / w2mm, h / w2mm, sample_elev, bury)
+                        for g, s, h, pg in power_pegs if pg == grp and not water.contains(g)]
+        info["screen"] = {"meshes": {k: v for k, v in scr.items() if v}}
     occupied = unary_union([occupied, power_shape, lines_shape, peg_cut])
 
     # ---------------- Rail ----------------
@@ -238,6 +276,8 @@ def build_layers(ctx, features, bld_meshes, bld_info, *, pegs=True):
             layers["receptors"].append(mesh); n_receptors += 1
         else:
             keep.append(mesh)
+        if screen:
+            info["screen"].setdefault("footprints", []).append((poly, bool(is_rec)))
 
     for layer in ("power", "rail", "residues", "receptors", "landcover"):
         kinds: dict[str, int] = {}

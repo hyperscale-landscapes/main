@@ -763,6 +763,7 @@ def _build_core(opts, out_dir: Path, cache_dir: Path, hook=None):
     extra_layers: dict[str, list] = {}
     separate: dict[str, trimesh.Trimesh] = {}
     hook_info: dict = {}
+    screen_src: dict = {}
     if hook is not None:
         ctx = dict(opts=opts, bbox=bbox, cache_dir=cache_dir,
                    project_arr=project_arr, sample_elev=sample_elev,
@@ -772,7 +773,8 @@ def _build_core(opts, out_dir: Path, cache_dir: Path, hook=None):
                    width_m=WIDTH_M, height_m=HEIGHT_M, base_bottom=BASE_BOTTOM,
                    elev_z=elev_z, elev_water_z=elev_water_z, cell_m=cell_m,
                    west=west, south=south, m_per_deg_lon=M_PER_DEG_LON,
-                   sources=sources, n_sea=len(sea_polys))
+                   sources=sources, n_sea=len(sea_polys),
+                   roads_in=roads_in, waterways=waterways, water_polys_in=water_polys_in)
         res = hook(ctx, terrain=terrain, bld_meshes=bld_meshes, bld_info=bld_info,
                    road_meshes=road_meshes, water_meshes=water_meshes)
         terrain = res.get("terrain", terrain)
@@ -782,6 +784,7 @@ def _build_core(opts, out_dir: Path, cache_dir: Path, hook=None):
         extra_layers = res.get("layers", {})
         separate = res.get("separate", {})
         hook_info = res.get("info", {})
+        screen_src = res.get("screen") or {}
 
     # ---- 14. Concatenate per-type meshes ----
     _progress(17, "Assembling final mesh")
@@ -800,6 +803,9 @@ def _build_core(opts, out_dir: Path, cache_dir: Path, hook=None):
                     "roads": roads_mesh, "water": water_mesh}
     for name, meshes in extra_layers.items():
         layer_meshes[name] = clean_mesh(_cat(meshes), name, merge=False)
+    # Screen-only meshes for the viewer (never printed, never in the plate size)
+    screen_meshes = {k: _cat(v) for k, v in (screen_src.get("meshes") or {}).items()}
+    screen_meshes = {k: m for k, m in screen_meshes.items() if len(m.faces)}
 
     # ---- 15. Scale to print size ----
     _progress(18, "Scaling to print size")
@@ -811,7 +817,7 @@ def _build_core(opts, out_dir: Path, cache_dir: Path, hook=None):
     global_ext = all_verts.max(axis=0) - all_verts.min(axis=0)
     scale = opts.print_size / max(global_ext[0], global_ext[1])
     everything = [m for m in list(layer_meshes.values()) + list(separate.values())
-                  if len(m.vertices) > 0]
+                  + list(screen_meshes.values()) if len(m.vertices) > 0]
     for m in everything:
         m.apply_scale(scale)
     origin = np.vstack([m.vertices for m in core]).min(axis=0)
@@ -827,6 +833,15 @@ def _build_core(opts, out_dir: Path, cache_dir: Path, hook=None):
             layer_meshes[name] = nudge_duplicate_vertices(layer_meshes[name], name)
 
     log.info("Scaled to print size: scale=%.6f", scale)
+
+    screen_vectors = None
+    if screen_src.get("features") is not None:
+        from .geometry.vectors import screen_vectors as _vectors
+        o2 = origin[:2]
+        screen_vectors = _vectors(features=screen_src["features"], roads=roads_in, waterways=waterways,
+                                  water_polys=water_polys_in, footprints=screen_src.get("footprints", []),
+                                  project=project_arr, to_mm=lambda xy: np.asarray(xy) * scale - o2,
+                                  mm_per_m=float(scale))
     for name, m in layer_meshes.items():
         if len(m.vertices) > 0:
             log.info("  %s: %d verts, %d faces, extents %s",
@@ -839,6 +854,7 @@ def _build_core(opts, out_dir: Path, cache_dir: Path, hook=None):
     return {
         "sources": sources, "bbox": bbox,
         "layers": layer_meshes, "separate": separate, "info": hook_info,
+        "screen": screen_meshes, "vectors": screen_vectors,
         "terrain": layer_meshes["terrain"], "buildings": layer_meshes["buildings"],
         "roads": layer_meshes["roads"], "water": layer_meshes["water"],
         "counts": counts,
@@ -855,6 +871,12 @@ def _build_core(opts, out_dir: Path, cache_dir: Path, hook=None):
         # for placing the viewer's screen layers; and what turns it back into
         # metres (web/js/app.js reliefOf)
         "heights_mm": (elev_z * scale - origin[2]).astype(np.float32),
+        # Screen only (web/js/geom/model.js waterFill): the level each water
+        # cell fills to (the water surface, or the ground where higher), NaN
+        # off the water. The viewer's painted looks draw water on it.
+        "water_fill_mm": np.where(river_mask | sea_mask,
+                                  np.maximum(elev_z, elev_water_z) * scale - origin[2],
+                                  np.nan).astype(np.float32),
         "relief_min_m": float(elev_natural.min() + z_offset / opts.z_exag),
     }
 
@@ -897,7 +919,10 @@ def _phase2_hook(ctx, *, terrain, bld_meshes, bld_info, road_meshes, water_meshe
         ctx["sources"]["features"] = fr.source
         info["feature_list"] = fr.data
         layers, bld_meshes, linfo = build_layers(ctx, fr.data, bld_meshes, bld_info,
-                                                 pegs=opts.pegs)
+                                                 pegs=opts.pegs, screen=opts.viewer)
+        screen = linfo.pop("screen", None)
+        if screen is not None:
+            screen["features"] = fr.data
         info.update(linfo)
 
     # ---- Engraved base labels ----
@@ -920,6 +945,7 @@ def _phase2_hook(ctx, *, terrain, bld_meshes, bld_info, road_meshes, water_meshe
 
     return {"terrain": terrain, "bld_meshes": bld_meshes, "road_meshes": road_meshes,
             "water_meshes": water_meshes, "layers": layers, "separate": separate,
+            "screen": screen if opts.features else None,
             "info": info}
 
 
@@ -1028,7 +1054,9 @@ def build(opts: BuildOptions) -> dict:
                             features=info.get("feature_list"), sources_text=attribution,
                             disclosure=exaggeration_note(opts),
                             report={"buildings": r["counts"].get("buildings", 0)},
-                            heights=r["heights_mm"], relief_min_m=r["relief_min_m"], bundle=bundle)
+                            heights=r["heights_mm"], relief_min_m=r["relief_min_m"], bundle=bundle,
+                            screen=r.get("screen"), vectors=r.get("vectors"),
+                            water_fill=r.get("water_fill_mm"))
         log.info("Viewer -> %s (%.1f MB)", out_viewer, size / 1e6)
 
     # ---- Printability check (land is the structural body) ----
