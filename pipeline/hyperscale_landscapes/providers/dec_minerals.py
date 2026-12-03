@@ -72,7 +72,8 @@ def _place(bb: dict):
         x, y = (lon - bb["min_lon"]) * mlon, (lat - bb["min_lat"]) * M_PER_DEG_LAT
         dx, dy = max(0.0, -x, x - W), max(0.0, -y, y - H)
         return {"lonlat": [round(lon, 6), round(lat, 6)], "app": [round(x, 1), round(y, 1)],
-                "in_bbox": dx == 0 and dy == 0, "outside_m": round(math.hypot(dx, dy), 1)}
+                "in_bbox": dx == 0 and dy == 0, "outside_m": round(math.hypot(dx, dy), 1),
+                "bearing_deg": round(math.degrees(math.atan2(x - W / 2, y - H / 2)) % 360, 1)}
     return place
 
 

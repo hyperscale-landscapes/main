@@ -23,6 +23,7 @@ and addresses, which can be individuals. Those columns are never requested.
 """
 from __future__ import annotations
 
+import math
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -124,6 +125,7 @@ def section(bb: dict, rows: list[dict], bounds: list[dict], meta: dict | None, b
             continue
         out.append({**s, "lonlat": [round(s["lonlat"][0], 6), round(s["lonlat"][1], 6)], "app": [round(x, 1), round(y, 1)],
                     "in_bbox": d == 0, "outside_m": round(d, 1), "boundary": pn in drawn,
+                    "bearing_deg": round(math.degrees(math.atan2(x - W / 2, y - H / 2)) % 360, 1),
                     "location": {"method": "dec_site_coordinates", "label": "REGULATORY"}})
     return {
         "fetched": time.strftime("%Y-%m-%d"),

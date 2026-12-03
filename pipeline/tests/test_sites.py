@@ -124,7 +124,14 @@ def check_us_bundle(b: dict, sid: str):
     n = b["imagery"]["naip"]
     assert n["screen_only"] and base64.b64decode(n["data"])[:3] == b"\xff\xd8\xff", sid
     assert "contact_log" not in json.dumps(b.get("indigenous")), sid
-    assert not {"remediation", "parcels", "wells", "mines"} & set(b), sid      # verified 3 Dec 2026, not yet wired into bundles
+    assert not {"remediation", "parcels", "wells", "mines"} & set(b), sid      # only under regulatory; no parcels
+    r = b["regulatory"]                                                        # DEC records (REGULATORY), apart
+    assert r["remediation"]["evidence"] == r["minerals"]["evidence"] == "REGULATORY", sid
+    for x in r["remediation"]["sites"] + r["minerals"]["wells"] + r["minerals"]["orphaned_wells"] + r["minerals"]["mines"]:
+        assert len(x["app"]) == 2 and "bearing_deg" in x and x["outside_m"] <= 2000, sid
+    for m in r["minerals"]["mines"]:                                           # private persons never named
+        assert m["permittee"] or m.get("permittee_note"), sid
+    assert all(bd["kind"] == "remediation site boundary" for bd in r["remediation"]["boundaries"]), sid
     e = b["context"]["elevation"]
     assert e["registration"] == "vertex" and "Copernicus" in e["attribution"]
     assert "3D Elevation Program" in b["elevation"]["lidar"]["attribution"], sid
