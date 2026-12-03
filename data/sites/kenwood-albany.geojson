@@ -1,0 +1,120 @@
+{
+  "type": "Feature",
+  "geometry": null,
+  "properties": {
+    "id": "kenwood-albany",
+    "name": "Kenwood (South End), City of Albany, NY",
+    "site_role": "data centre",
+    "region": "US-NY",
+    "dev_only": true,
+    "developer": "EKG Group LLC",
+    "local_authority": "City of Albany",
+    "local_authority_source": "municipal records and NYISO workbook (county)",
+    "jurisdiction": {
+      "state": "NY",
+      "county": "Albany",
+      "municipality": "Albany",
+      "municipality_type": "city",
+      "lead_agency": null
+    },
+    "status": "pre-application",
+    "planning_refs": [
+      {
+        "ref": "NYISO Q1754 (Kenwood Tech Center, 180 MW)",
+        "kind": "NYISO queue",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "date": "2025-11-11"
+      }
+    ],
+    "stated_capacity_mw": 180,
+    "grid_connection_mw": 180,
+    "stated_height_m": null,
+    "stated_floor_area_m2": 23226,
+    "stated_floor_area_sqft": 250000,
+    "stated_site_area_ha": 30.8,
+    "stated_building_area_ha": null,
+    "unit_conversions": {
+      "stated_site_area_ha": "converted from 76 acres",
+      "stated_floor_area_m2": "converted from 250,000 sq ft"
+    },
+    "footprint_precision": null,
+    "massing_source": null,
+    "location": [
+      -73.772,
+      42.6283
+    ],
+    "location_precision": "the Kenwood campus drive (OpenStreetMap); the campus parcels are not yet located",
+    "reported_by": "WAMC",
+    "verification": "Grid connection 180 MW from the NYISO workbook (record). Campus area, floor area and scheme as reported by WAMC; not yet checked against the record. No application found.",
+    "sources": [
+      {
+        "title": "NYISO Interconnection Queue workbook (Load Projects), Last-Modified 13 Nov 2026",
+        "publisher": "NYISO",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "accessed": "2026-12-03"
+      },
+      {
+        "title": "Kenwood data center developers try to assuage community concerns",
+        "publisher": "WAMC",
+        "url": "https://www.wamc.org/news/2026-08-06/kenwood-data-center-albany-community-meeting",
+        "accessed": "2026-12-03"
+      },
+      {
+        "title": "Data center regs advance as opposition to Albany site grows",
+        "publisher": "WAMC",
+        "url": "https://www.wamc.org/news/2026-06-03/albany-data-center-regulations-advance",
+        "accessed": "2026-12-03"
+      }
+    ],
+    "last_verified": "2026-12-03",
+    "licence": "CC-BY-4.0",
+    "notes": "Former Kenwood Academy and convent campus in Albany's South End; Guild Ventures (an EKG Group subsidiary) is the reported developer. Needs at least two zoning changes.",
+    "events": [
+      {
+        "date": "2026-07",
+        "event": "Common Council supports the statewide pause, 13–0",
+        "source": "https://www.wamc.org/news/2026-07-07/albany-council-supports-statewide-data-center-construction-pause",
+        "confidence": "reported"
+      },
+      {
+        "date": "2026-08-05",
+        "event": "Developer's community meeting",
+        "source": "https://www.wamc.org/news/2026-08-06/kenwood-data-center-albany-community-meeting",
+        "confidence": "reported"
+      },
+      {
+        "date": "2026-11-02",
+        "event": "Common Council resolution on data centres under the zoning code (text not yet read)",
+        "source": "https://www.govtech.com/artificial-intelligence/albany-n-y-reaches-tax-deal-with-data-center-developer",
+        "confidence": "reported"
+      }
+    ],
+    "model_bbox": {
+      "min_lat": 42.62111,
+      "max_lat": 42.63549,
+      "min_lon": -73.79153,
+      "max_lon": -73.75247
+    },
+    "model_bbox_note": "3.2 × 1.6 km (east–west × north–south) centred on the site marker; a modelling extent, not a site boundary.",
+    "indigenous_context": {
+      "tier": null,
+      "proposed_tier": "C",
+      "boundary_intersects": false,
+      "boundary_source": "Census TIGERweb AIANNHA (current), layers 2-4 (federal reservations, off-reservation trust lands, state reservations); queried 2026-12-03",
+      "boundary_nearest": "Schaghticoke (state) Reservation, Connecticut, 104.5 km",
+      "nations": [
+        {
+          "self_name": "Stockbridge-Munsee Community",
+          "governing_bodies": [
+            "Stockbridge-Munsee Community"
+          ],
+          "relation": "Mohican homeland (to confirm from the Nation's own published history)"
+        }
+      ],
+      "contact_status": "none",
+      "contact_log": [],
+      "decided_by": null,
+      "decided_on": null
+    }
+  }
+}

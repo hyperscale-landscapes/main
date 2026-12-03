@@ -99,8 +99,11 @@
             "consented",
             "refused",
             "withdrawn",
-            "operational"
-          ]
+            "operational",
+            "paused",
+            "deferred"
+          ],
+          "description": "paused = a moratorium or a queue hold; deferred = held by us. The reason goes in events or notes."
         },
         "planning_refs": {
           "type": "array",
@@ -118,6 +121,26 @@
                   "string",
                   "null"
                 ]
+              },
+              "kind": {
+                "enum": [
+                  "planning application",
+                  "site plan",
+                  "SEQR",
+                  "IDA resolution",
+                  "NYISO queue",
+                  "DEC permit",
+                  "BCP site",
+                  "PSC case"
+                ],
+                "description": "Absent means a UK planning application."
+              },
+              "title": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
               }
             }
           }
@@ -360,8 +383,129 @@
               }
             }
           }
+        },
+        "region": {
+          "enum": [
+            "GB-SCT",
+            "US-NY"
+          ],
+          "default": "GB-SCT",
+          "description": "ISO 3166-2 region; absent means GB-SCT, so the Scottish files are unchanged. Chooses providers, units, attribution and date format."
+        },
+        "jurisdiction": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "US sites: who decides. local_authority is filled with the municipality as well, so older code still reads something sensible.",
+          "required": [
+            "state",
+            "county",
+            "municipality",
+            "municipality_type"
+          ],
+          "properties": {
+            "state": {
+              "type": "string"
+            },
+            "county": {
+              "type": "string"
+            },
+            "municipality": {
+              "type": "string"
+            },
+            "municipality_type": {
+              "enum": [
+                "town",
+                "village",
+                "city"
+              ]
+            },
+            "lead_agency": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "SEQR lead agency, when one has been declared"
+            }
+          }
+        },
+        "events": {
+          "type": "array",
+          "description": "Dated events (moratoria, hearings, votes, lawsuits, holds). The site panel shows the latest three.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "date",
+              "event",
+              "source"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+              },
+              "event": {
+                "type": "string",
+                "minLength": 5
+              },
+              "source": {
+                "type": "string",
+                "format": "uri"
+              },
+              "confidence": {
+                "enum": [
+                  "record",
+                  "reported"
+                ],
+                "description": "reported = press, not yet checked against the record"
+              }
+            }
+          }
+        },
+        "stated_floor_area_sqft": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "The floor area as published in square feet. stated_floor_area_m2 then holds the converted value, recorded in unit_conversions."
+        },
+        "unit_conversions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^converted from "
+          },
+          "description": "Metric stated_* fields that were converted from published US units, e.g. {\"stated_site_area_ha\": \"converted from 120 acres\"}. Shown with the value."
+        },
+        "indigenous_context": {
+          "$ref": "#/$defs/indigenous_context"
+        },
+        "dev_only": {
+          "type": "boolean",
+          "description": "Kept out of the public site list and from release until the release gate passes."
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "region": {
+                "const": "US-NY"
+              }
+            },
+            "required": [
+              "region"
+            ]
+          },
+          "then": {
+            "required": [
+              "jurisdiction",
+              "indigenous_context"
+            ]
+          }
+        }
+      ]
     }
   },
   "$defs": {
@@ -475,6 +619,168 @@
         },
         "geometry": {
           "$ref": "#/$defs/geometry"
+        },
+        "kind": {
+          "enum": [
+            "application boundary",
+            "tax parcels named in the application",
+            "remediation site boundary"
+          ],
+          "description": "Absent means an application boundary. Parcels and remediation boundaries are never captioned as an application boundary."
+        }
+      }
+    },
+    "indigenous_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The tiered rule (JC, 2 Dec 2026; DATA_LICENCES.md). JC assigns the tier; code applies only the boundary test (a crossing forces Tier A) and the release gate. Only tier, self_name and quoted statements with their sources may leave this file.",
+      "required": [
+        "tier",
+        "boundary_intersects",
+        "boundary_source",
+        "nations",
+        "contact_status",
+        "contact_log",
+        "decided_by",
+        "decided_on"
+      ],
+      "properties": {
+        "tier": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            null
+          ],
+          "description": "null until JC decides; proposed_tier holds a proposal meanwhile"
+        },
+        "proposed_tier": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(A|B|C)( or (A|B|C))?$"
+        },
+        "boundary_intersects": {
+          "type": "boolean"
+        },
+        "boundary_source": {
+          "type": "string",
+          "minLength": 10
+        },
+        "boundary_nearest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "self_name",
+              "governing_bodies",
+              "relation"
+            ],
+            "properties": {
+              "self_name": {
+                "type": "string"
+              },
+              "governing_bodies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "relation": {
+                "type": "string"
+              },
+              "statement": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "required": [
+                  "quote",
+                  "source",
+                  "date"
+                ],
+                "properties": {
+                  "quote": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "source": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "date": {
+                    "type": "string",
+                    "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "contact_status": {
+          "enum": [
+            "none",
+            "notified",
+            "in dialogue",
+            "agreed",
+            "declined"
+          ]
+        },
+        "contact_log": {
+          "type": "array",
+          "description": "Dates, bodies and events only: no individuals, no content of correspondence.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "date",
+              "body",
+              "event"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+              },
+              "body": {
+                "type": "string"
+              },
+              "event": {
+                "enum": [
+                  "notified",
+                  "reply",
+                  "meeting",
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "decided_by": {
+          "enum": [
+            "JC",
+            null
+          ]
+        },
+        "decided_on": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$"
+            }
+          ]
         }
       }
     }

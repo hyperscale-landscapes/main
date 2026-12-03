@@ -1,0 +1,132 @@
+{
+  "type": "Feature",
+  "geometry": null,
+  "properties": {
+    "id": "ilion-remington",
+    "name": "Ilion (former Remington Arms), Herkimer County, NY",
+    "site_role": "data centre",
+    "region": "US-NY",
+    "dev_only": true,
+    "developer": "Turin Hoefler Avenue LLC",
+    "local_authority": "Village of Ilion",
+    "local_authority_source": "municipal records and NYISO workbook (county)",
+    "jurisdiction": {
+      "state": "NY",
+      "county": "Herkimer",
+      "municipality": "Ilion",
+      "municipality_type": "village",
+      "lead_agency": null
+    },
+    "status": "pre-application",
+    "planning_refs": [
+      {
+        "ref": "DEC BCP C622036A–E",
+        "kind": "BCP site",
+        "url": "https://extapps.dec.ny.gov/data/DecDocs/C622036E/Application.BCP.C622036E.2026-01-12.BCP%20Application.pdf",
+        "date": "2026-01-12",
+        "title": "Brownfield Cleanup Program applications, sites A–E"
+      },
+      {
+        "ref": "NYISO Q1735 (Remington Factory Redevelopment, 100 MW)",
+        "kind": "NYISO queue",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "date": "2025-05-02"
+      },
+      {
+        "ref": "NYISO Q1740 (incremental load request, 400 MW)",
+        "kind": "NYISO queue",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "date": "2025-08-29"
+      }
+    ],
+    "stated_capacity_mw": 200,
+    "grid_connection_mw": 500,
+    "stated_height_m": null,
+    "stated_floor_area_m2": 23226,
+    "stated_floor_area_sqft": 250000,
+    "stated_site_area_ha": null,
+    "stated_building_area_ha": null,
+    "unit_conversions": {
+      "stated_floor_area_m2": "converted from 250,000 sq ft"
+    },
+    "footprint_precision": null,
+    "massing_source": null,
+    "location": [
+      -75.0337,
+      43.0136
+    ],
+    "location_precision": "the former Remington Arms factory, 14 Hoefler Avenue (OpenStreetMap)",
+    "reported_by": "DatacenterDynamics",
+    "verification": "Grid connection 500 MW (100 + 400) from the NYISO workbook, and the 250,000 sq ft data centre on BCP Site E (6.109 acres) from the DEC application (record). Capacity of 200 MW as reported by DatacenterDynamics. In September 2026 the owner said no data centre was confirmed (reported).",
+    "sources": [
+      {
+        "title": "NYISO Interconnection Queue workbook (Load Projects), Last-Modified 13 Nov 2026",
+        "publisher": "NYISO",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "accessed": "2026-12-03"
+      },
+      {
+        "title": "BCP application, Remington Site E (C622036E), revised 12 Jan 2026",
+        "publisher": "NYS DEC",
+        "url": "https://extapps.dec.ny.gov/data/DecDocs/C622036E/Application.BCP.C622036E.2026-01-12.BCP%20Application.pdf",
+        "accessed": "2026-12-03"
+      },
+      {
+        "title": "Former Remington gun factory in New York set to become 200MW data center",
+        "publisher": "DatacenterDynamics",
+        "url": "https://www.datacenterdynamics.com/en/news/former-remington-gun-factory-in-new-york-set-to-become-200mw-data-center/",
+        "accessed": "2026-12-03"
+      }
+    ],
+    "last_verified": "2026-12-03",
+    "licence": "CC-BY-4.0",
+    "notes": "Former Remington Arms factory in the Village of Ilion (Town of German Flatts), in five Brownfield Cleanup Program applications. Mohawk bodies to be identified for the land-history note.",
+    "events": [
+      {
+        "date": "2026-01-12",
+        "event": "Revised BCP applications for sites A–E filed with DEC",
+        "source": "https://extapps.dec.ny.gov/data/DecDocs/C622036E/Application.BCP.C622036E.2026-01-12.BCP%20Application.pdf",
+        "confidence": "record"
+      },
+      {
+        "date": "2026-04-01",
+        "event": "DEC Environmental Notice Bulletin: BCP applications from Turin Hoefler Avenue LLC",
+        "source": "https://dec.ny.gov/news/environmental-notice-bulletin/2026-04-01/public-notice/town-of-german-flatts-and-village-of-ilion-brownfield-cleanup-program-bcp-applications-from-turn-hoefler-avenue-llc-for-site-id-s-c622036a-c622036b-c622036c-c622036d-c622036e",
+        "confidence": "record"
+      },
+      {
+        "date": "2026-09",
+        "event": "Owner says no data centre is confirmed; village board tables a moratorium vote",
+        "source": "https://spectrumlocalnews.com/nys/binghamton/politics/2026/09/29/ilion-data-center-moratorium-vote-tabled",
+        "confidence": "reported"
+      }
+    ],
+    "model_bbox": {
+      "min_lat": 43.00641,
+      "max_lat": 43.02079,
+      "min_lon": -75.05336,
+      "max_lon": -75.01404
+    },
+    "model_bbox_note": "3.2 × 1.6 km (east–west × north–south) centred on the site marker; a modelling extent, not a site boundary.",
+    "indigenous_context": {
+      "tier": null,
+      "proposed_tier": "C",
+      "boundary_intersects": false,
+      "boundary_source": "Census TIGERweb AIANNHA (current), layers 2-4 (federal reservations, off-reservation trust lands, state reservations); queried 2026-12-03",
+      "boundary_nearest": "Oneida Indian Nation Reservation, 31.3 km",
+      "nations": [
+        {
+          "self_name": "Oneida Indian Nation",
+          "governing_bodies": [
+            "Oneida Indian Nation"
+          ],
+          "relation": "Nearest reservation, 31 km (TIGER); Mohawk Valley homeland to be sourced"
+        }
+      ],
+      "contact_status": "none",
+      "contact_log": [],
+      "decided_by": null,
+      "decided_on": null
+    }
+  }
+}

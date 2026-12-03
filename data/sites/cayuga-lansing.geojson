@@ -1,0 +1,140 @@
+{
+  "type": "Feature",
+  "geometry": null,
+  "properties": {
+    "id": "cayuga-lansing",
+    "name": "Lansing (former Cayuga coal plant), Tompkins County, NY",
+    "site_role": "data centre",
+    "region": "US-NY",
+    "dev_only": true,
+    "developer": "Cayuga Operating Company, LLC",
+    "local_authority": "Town of Lansing",
+    "local_authority_source": "municipal records and NYISO workbook (county)",
+    "jurisdiction": {
+      "state": "NY",
+      "county": "Tompkins",
+      "municipality": "Lansing",
+      "municipality_type": "town",
+      "lead_agency": null
+    },
+    "status": "pre-application",
+    "planning_refs": [
+      {
+        "ref": "NYISO Q1683 (Cayuga Compute, 88 MW)",
+        "kind": "NYISO queue",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "date": "2024-04-24"
+      },
+      {
+        "ref": "NYISO Q1733 (Cayuga Data, 162 MW)",
+        "kind": "NYISO queue",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "date": "2025-03-29"
+      },
+      {
+        "ref": "NYISO Q0850 (Cayuga Load, 50 MW)",
+        "kind": "NYISO queue",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "date": "2019-05-21"
+      }
+    ],
+    "stated_capacity_mw": null,
+    "grid_connection_mw": 300,
+    "stated_height_m": null,
+    "stated_floor_area_m2": null,
+    "stated_site_area_ha": null,
+    "stated_building_area_ha": null,
+    "footprint_precision": null,
+    "massing_source": null,
+    "location": [
+      -76.6355,
+      42.6021
+    ],
+    "location_precision": "the former Cayuga (Milliken) power plant (OpenStreetMap); the data-centre plots are not yet located",
+    "reported_by": null,
+    "verification": "Grid connection: the sum of three NYISO load requests at Milliken 115 kV (record). TeraWulf ('Lake Hawkeye') named as developer, and site areas of 180–183 or 438 acres, as reported by the press; not yet checked against the record.",
+    "sources": [
+      {
+        "title": "NYISO Interconnection Queue workbook (Load Projects), Last-Modified 13 Nov 2026",
+        "publisher": "NYISO",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "accessed": "2026-12-03"
+      },
+      {
+        "title": "Lansing votes 3–2 for data center ban as landowner protest puts outcome in doubt",
+        "publisher": "FingerLakes1",
+        "url": "https://www.fingerlakes1.com/2026/11/20/lansing-votes-3-2-for-data-center-ban-as-landowner-protest-puts-outcome-in-doubt/",
+        "accessed": "2026-12-03"
+      },
+      {
+        "title": "Site plans presented to the Lansing planning board (April 2026)",
+        "publisher": "The Cornell Daily Sun",
+        "url": "https://www.cornellsun.com/article/2026/04/pkauft5sq45u",
+        "accessed": "2026-12-03"
+      }
+    ],
+    "last_verified": "2026-12-03",
+    "licence": "CC-BY-4.0",
+    "notes": "Former coal-fired power plant on the east shore of Cayuga Lake. The town's 18 Nov 2026 zoning vote is unresolved (protest petition).",
+    "events": [
+      {
+        "date": "2025-11",
+        "event": "Town board withdraws a proposed moratorium on large-scale development",
+        "source": "https://cornellsun.com/article/2025/12/lansing-board-withdraws-ordinance-that-would-have-stalled-terawulf-data-center",
+        "confidence": "reported"
+      },
+      {
+        "date": "2025-12",
+        "event": "Zoning Board of Appeals interpretation allows a site-plan application",
+        "source": "https://www.fingerlakes1.com/2025/12/27/terawulf-data-center-clears-zoning-hurdle-in-lansing/",
+        "confidence": "reported"
+      },
+      {
+        "date": "2026-04",
+        "event": "Site plans for a three-centre campus presented to the planning board; no final application",
+        "source": "https://www.cornellsun.com/article/2026/04/pkauft5sq45u",
+        "confidence": "reported"
+      },
+      {
+        "date": "2026-11-18",
+        "event": "Town board votes 3–2 to leave data centres off the permitted uses; a landowner protest may require four votes",
+        "source": "https://www.fingerlakes1.com/2026/11/20/lansing-votes-3-2-for-data-center-ban-as-landowner-protest-puts-outcome-in-doubt/",
+        "confidence": "reported"
+      }
+    ],
+    "model_bbox": {
+      "min_lat": 42.59491,
+      "max_lat": 42.60929,
+      "min_lon": -76.65503,
+      "max_lon": -76.61597
+    },
+    "model_bbox_note": "3.2 × 1.6 km (east–west × north–south) centred on the site marker; a modelling extent, not a site boundary.",
+    "indigenous_context": {
+      "tier": "C",
+      "proposed_tier": "C",
+      "boundary_intersects": false,
+      "boundary_source": "Census TIGERweb AIANNHA (current), layers 2-4 (federal reservations, off-reservation trust lands, state reservations); queried 2026-12-03",
+      "boundary_nearest": "Onondaga Nation Reservation, 49.0 km",
+      "nations": [
+        {
+          "self_name": "Cayuga Nation",
+          "governing_bodies": [
+            "Cayuga Nation"
+          ],
+          "relation": "Lansing lies within Cayuga homeland, outside the 64,015-acre claim area in Cayuga and Seneca counties (JC's assessment, 2 Dec 2026; to be sourced from the Nation's own published history)"
+        },
+        {
+          "self_name": "Seneca-Cayuga Nation",
+          "governing_bodies": [
+            "Seneca-Cayuga Nation"
+          ],
+          "relation": "Cayuga people removed to Oklahoma (to be sourced from the Nation's own published history)"
+        }
+      ],
+      "contact_status": "none",
+      "contact_log": [],
+      "decided_by": "JC",
+      "decided_on": "2026-12-02"
+    }
+  }
+}

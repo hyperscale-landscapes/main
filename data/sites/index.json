@@ -270,6 +270,56 @@
       "file": "freeport-west-calder.geojson",
       "bundle": "freeport-west-calder.bundle.json.gz",
       "bundle_fetched": "2026-11-24"
+    },
+    {
+      "id": "cayuga-lansing",
+      "name": "Lansing (former Cayuga coal plant), Tompkins County, NY",
+      "local_authority": "Town of Lansing",
+      "status": "pre-application",
+      "site_role": "data centre",
+      "file": "cayuga-lansing.geojson",
+      "region": "US-NY",
+      "dev_only": true
+    },
+    {
+      "id": "lysander",
+      "name": "Lysander (Hencle Boulevard), Onondaga County, NY",
+      "local_authority": "Town of Lysander",
+      "status": "paused",
+      "site_role": "data centre",
+      "file": "lysander.geojson",
+      "region": "US-NY",
+      "dev_only": true
+    },
+    {
+      "id": "tonawanda-coke",
+      "name": "Tonawanda Coke site, Town of Tonawanda, Erie County, NY",
+      "local_authority": "Town of Tonawanda",
+      "status": "paused",
+      "site_role": "data centre",
+      "file": "tonawanda-coke.geojson",
+      "region": "US-NY",
+      "dev_only": true
+    },
+    {
+      "id": "ilion-remington",
+      "name": "Ilion (former Remington Arms), Herkimer County, NY",
+      "local_authority": "Village of Ilion",
+      "status": "pre-application",
+      "site_role": "data centre",
+      "file": "ilion-remington.geojson",
+      "region": "US-NY",
+      "dev_only": true
+    },
+    {
+      "id": "kenwood-albany",
+      "name": "Kenwood (South End), City of Albany, NY",
+      "local_authority": "City of Albany",
+      "status": "pre-application",
+      "site_role": "data centre",
+      "file": "kenwood-albany.geojson",
+      "region": "US-NY",
+      "dev_only": true
     }
   ]
 }

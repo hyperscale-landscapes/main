@@ -1,0 +1,130 @@
+{
+  "type": "Feature",
+  "geometry": null,
+  "properties": {
+    "id": "lysander",
+    "name": "Lysander (Hencle Boulevard), Onondaga County, NY",
+    "site_role": "data centre",
+    "region": "US-NY",
+    "dev_only": true,
+    "developer": "Ranalli SuperDC LLC",
+    "local_authority": "Town of Lysander",
+    "local_authority_source": "municipal records and NYISO workbook (county)",
+    "jurisdiction": {
+      "state": "NY",
+      "county": "Onondaga",
+      "municipality": "Lysander",
+      "municipality_type": "town",
+      "lead_agency": null
+    },
+    "status": "paused",
+    "planning_refs": [
+      {
+        "ref": "NYISO Q1736 (Ranalli SuperDC, 270 MW)",
+        "kind": "NYISO queue",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "date": "2025-05-07"
+      }
+    ],
+    "stated_capacity_mw": 300,
+    "grid_connection_mw": 270,
+    "stated_height_m": null,
+    "stated_floor_area_m2": null,
+    "stated_site_area_ha": 48.6,
+    "stated_building_area_ha": null,
+    "unit_conversions": {
+      "stated_site_area_ha": "converted from 120 acres"
+    },
+    "footprint_precision": null,
+    "massing_source": null,
+    "location": [
+      -76.3512,
+      43.1849
+    ],
+    "location_precision": "the address 2200 Hencle Blvd (OpenStreetMap); the street number is disputed (2200 in a land-sale listing, 22 in a TV report)",
+    "reported_by": "CNY Central",
+    "verification": "Grid connection 270 MW from the NYISO workbook (record). Capacity of 300 MW and about 120 acres as reported by CNY Central; not yet checked against the record.",
+    "sources": [
+      {
+        "title": "NYISO Interconnection Queue workbook (Load Projects), Last-Modified 13 Nov 2026",
+        "publisher": "NYISO",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "accessed": "2026-12-03"
+      },
+      {
+        "title": "Data center moratorium updates",
+        "publisher": "Town of Lysander",
+        "url": "https://townoflysander.org/sites/default/files/2026-05/data_center_moratorium_updates.pdf",
+        "accessed": "2026-12-03"
+      },
+      {
+        "title": "GML administrative review, Local Law No. 4 of 2026 (case Z-26-107)",
+        "publisher": "Onondaga County Planning",
+        "url": "https://townoflysander.org/sites/default/files/2026-05/ocpb_gml_admininstrative_review_recommendation_letter_0.pdf",
+        "accessed": "2026-12-03"
+      },
+      {
+        "title": "State moratorium does not halt local review of proposed Lysander data center",
+        "publisher": "CNY Central",
+        "url": "https://cnycentral.com/news/local/state-moratorium-does-not-halt-local-review-of-proposed-lysander-data-center",
+        "accessed": "2026-12-03"
+      }
+    ],
+    "last_verified": "2026-12-03",
+    "licence": "CC-BY-4.0",
+    "notes": "Greenfield site by 345 kV lines near Baldwinsville. Paused by the town's six-month moratorium (Local Law #4 of 2026): no data-centre applications may be filed while it runs.",
+    "events": [
+      {
+        "date": "2026-04-24",
+        "event": "Town board refers Local Law #4 of 2026 (six-month moratorium on data storage centres) to the county and town planning boards",
+        "source": "https://townoflysander.org/sites/default/files/2026-05/data_center_moratorium_updates.pdf",
+        "confidence": "record"
+      },
+      {
+        "date": "2026-04-27",
+        "event": "Town planning board recommends the moratorium, 5–0",
+        "source": "https://townoflysander.org/sites/default/files/2026-05/data_center_moratorium_updates.pdf",
+        "confidence": "record"
+      },
+      {
+        "date": "2026-05-04",
+        "event": "Onondaga County Planning takes no position on the moratorium (Z-26-107)",
+        "source": "https://townoflysander.org/sites/default/files/2026-05/ocpb_gml_admininstrative_review_recommendation_letter_0.pdf",
+        "confidence": "record"
+      },
+      {
+        "date": "2026-05-07",
+        "event": "Public hearing on Local Law #4 of 2026; moratorium adopted with a Data Center Advisory Committee",
+        "source": "https://www.prismnews.com/local/onondaga-ny/lysander-adopts-six-month-moratorium-on-new-data-storage",
+        "confidence": "reported"
+      }
+    ],
+    "model_bbox": {
+      "min_lat": 43.17771,
+      "max_lat": 43.19209,
+      "min_lon": -76.37091,
+      "max_lon": -76.33149
+    },
+    "model_bbox_note": "3.2 × 1.6 km (east–west × north–south) centred on the site marker; a modelling extent, not a site boundary.",
+    "indigenous_context": {
+      "tier": null,
+      "proposed_tier": "B or C",
+      "boundary_intersects": false,
+      "boundary_source": "Census TIGERweb AIANNHA (current), layers 2-4 (federal reservations, off-reservation trust lands, state reservations); queried 2026-12-03",
+      "boundary_nearest": "Onondaga Nation Reservation, 26.1 km",
+      "nations": [
+        {
+          "self_name": "Onondaga Nation",
+          "governing_bodies": [
+            "Onondaga Nation Council of Chiefs"
+          ],
+          "relation": "The Nation's 2005 land-rights action concerns a strip from the Thousand Islands to Pennsylvania centred on Onondaga County (Onondaga Nation, land-rights pages: https://www.onondaganation.org/land-rights/)"
+        }
+      ],
+      "contact_status": "none",
+      "contact_log": [],
+      "decided_by": null,
+      "decided_on": null
+    }
+  }
+}
