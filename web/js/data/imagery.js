@@ -21,7 +21,35 @@ export const SURFACES = {
     note: 'Images made with this layer may only be shared for non-commercial use, under the same licence. Councils and government bodies may not be able to reuse them.',
     nonCommercial: true,
   },
+  // New York sites: NAIP aerial photography baked into the bundle
+  // (imagery.naip; USDA FSA, public domain, about 0.6 m). Offered only when
+  // the bundle carries it; the attribution comes from the bundle.
+  naip: {
+    label: 'Aerial photograph (NAIP)', fromBundle: 'naip', attribution: null,
+    note: 'USDA National Agriculture Imagery Program aerial photograph (public domain), baked into the site bundle.',
+  },
 };
+
+// A surface drawn from a photograph (roads are drawn light over it).
+export const isPhoto = id => !!(SURFACES[id]?.layer || SURFACES[id]?.fromBundle);
+
+// The baked NAIP image (rows linear in latitude, covering the bundle's bbox),
+// cropped to the model area and scaled to `widthPx`.
+export async function bundleImageryCanvas(rec, bundleBBox, bbox, grid, widthPx = 2048) {
+  if (!rec?.data) throw new Error('no aerial photograph in this site bundle');
+  const bytes = Uint8Array.from(atob(rec.data), c => c.charCodeAt(0));
+  const bmp = await createImageBitmap(new Blob([bytes], { type: rec.format || 'image/jpeg' }));
+  const B = bundleBBox;
+  const fx = v => (v - B.min_lon) / (B.max_lon - B.min_lon) * bmp.width;
+  const fy = v => (B.max_lat - v) / (B.max_lat - B.min_lat) * bmp.height;
+  const out = document.createElement('canvas');
+  out.width = widthPx; out.height = Math.round(widthPx * grid.Hmm / grid.Wmm);
+  const g = out.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bmp, fx(bbox.minLon), fy(bbox.maxLat), fx(bbox.maxLon) - fx(bbox.minLon), fy(bbox.minLat) - fy(bbox.maxLat),
+    0, 0, out.width, out.height);
+  return out;
+}
 
 const lon2x = (lon, z) => (lon + 180) / 360 * 2 ** z;
 const lat2y = (lat, z) => {

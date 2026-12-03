@@ -21,6 +21,7 @@
 import earcut from '../../vendor/earcut.js';
 import { makeProjection, pointInPolygon, polygonsOf, ringArea } from '../geo.js';
 import { RECEPTOR_BUILDINGS } from '../data/overpass.js';
+import { scaleBar } from '../region.js';
 
 // Print-millimetre constants, matching the Python tier where they overlap.
 export const MM = {
@@ -438,7 +439,7 @@ export function concat(meshes) {
 // ---------------------------------------------------------------------------
 // Labels (engraved, mirrored, on the underside)
 // ---------------------------------------------------------------------------
-function labelMask(grid, lines) {
+function labelMask(grid, lines, region) {
   const { Wmm, Hmm } = grid;
   const cv = canvasFor(grid);
   const g = cv.g;
@@ -470,11 +471,11 @@ function labelMask(grid, lines) {
   g.beginPath(); g.moveTo(ax, ay - s); g.lineTo(ax - 0.38 * s, ay - 0.1 * s); g.lineTo(ax, ay - 0.25 * s); g.lineTo(ax + 0.38 * s, ay - 0.1 * s); g.closePath(); g.fill();
   g.font = `bold ${0.45 * s / 0.72}px system-ui, sans-serif`; g.fillText('N', ax, ay + 0.5);
   const mPerMm = 1 / grid.mmPerM;
-  let metres = [2000, 1000, 500, 250, 200, 100, 50, 20, 10].find(m => m / mPerMm <= Math.min(50, usable * 0.4)) || 10;
-  const len = metres / mPerMm, bx = Wmm - margin - len;
+  const bar = scaleBar(mPerMm, Math.min(50, usable * 0.4), region);   // metric unless the region says otherwise
+  const len = bar.metres / mPerMm, bx = Wmm - margin - len;
   g.fillRect(bx, ay - 1.2, len, 1.2); g.fillRect(bx, ay - 3, 0.8, 3); g.fillRect(bx + len - 0.8, ay - 3, 0.8, 3);
   g.font = `bold ${3.6 / 0.72}px system-ui, sans-serif`;
-  g.fillText(metres >= 1000 ? `${metres / 1000} km` : `${metres} m`, bx + len / 2, ay - 4.5);
+  g.fillText(bar.label, bx + len / 2, ay - 4.5);
   g.restore();
   return maskOf(cv);
 }
@@ -683,7 +684,7 @@ export function buildModel({ bbox, elev, osm, opts }) {
   const full = new Uint8Array(cx * cy).fill(1);
   let botLand = () => 0;
   if (opts.labels) {
-    const lm = labelMask(grid, opts.labels);
+    const lm = labelMask(grid, opts.labels, opts.region);
     const lv = vertexTouches(grid, lm);
     botLand = v => (lv[v] ? MM.engrave : 0);
   }

@@ -8,6 +8,7 @@
 //   indicative  (dashed line) illustrative layouts, and extents placed by us
 //                             from a stated footprint where no layout is published
 import { pointInPolygon, ringArea } from '../geo.js';
+import { osCredit } from '../region.js';
 
 export const DASH_M = 7, GAP_M = 5;           // brief v2: dash 7 m, gap 5 m (world units)
 export const EXTENT_ASPECT = 1.5;             // assumed: a placed extent is 1.5 : 1 (long side east-west first)
@@ -16,14 +17,24 @@ export const EXTENT_STEP_M = 15;              // search step for placing extents
 
 export const lineStyle = evidence => (evidence === 'documented' ? 'solid' : 'dashed');
 
+// A record's height in metres. US documents give feet (height_ft): converted
+// here, 0.3048 m to the foot, to 0.1 m, and the feet kept for the label.
+export function heightOf(f) {
+  if (Number.isFinite(f?.height_m)) return { m: f.height_m, ft: null };
+  if (Number.isFinite(f?.height_ft)) return { m: Math.round(f.height_ft * 3.048) / 10, ft: f.height_ft };
+  return { m: null, ft: null };
+}
+const areaM2Of = e => (Number.isFinite(e?.area_m2) ? e.area_m2 : Number.isFinite(e?.area_sqft) ? e.area_sqft * 0.09290304 : null);
+export { areaM2Of };
+
 // Does the site have enough in its record to draw anything (v1 §1c)?
 // A building or zone with a height, or a stated extent (area and height).
 export function datacentreAvailable(massing) {
   if (!massing) return { ok: false, reason: 'No planning record for this site yet' };
-  const hasH = f => Number.isFinite(f?.height_m);
+  const hasH = f => heightOf(f).m != null;
   if ((massing.buildings || []).some(hasH) || (massing.zones || []).some(hasH)) return { ok: true };
   const e = massing.extent;
-  if (e && Number.isFinite(e.area_m2) && Number.isFinite(e.height_m)) return { ok: true };
+  if (e && areaM2Of(e) != null && hasH(e)) return { ok: true };
   return { ok: false, reason: 'No published building area or height for this site yet' };
 }
 
@@ -156,7 +167,7 @@ export function redLineSource(rl, p) {
   return `${redLineLabel(rl).replace(/ \(.*\)$/, '')}: ${rl.source}, ${rl.ref} (retrieved ${rl.retrieved})`;
 }
 
-export function captionLine(massing, plan, { zExag, inPrint = false } = {}) {
+export function captionLine(massing, plan, { zExag, inPrint = false, region } = {}) {
   if (!massing) return null;
   const rl = massing.red_line, parts = [];
   const ref = rl?.ref ? ` (${rl.ref})` : '';
@@ -169,14 +180,16 @@ export function captionLine(massing, plan, { zExag, inPrint = false } = {}) {
   if (plan.zones.length) parts.push(`height-parameter zones from the parameter plan (tint, solid edge)`);
   if (ext.length) {
     const e = massing.extent;
-    parts.push(`extent placed by us from the stated footprint (${fmt(e.area_m2)} m²${e.count > 1 ? ` × ${e.count}` : ''}, ${e.stage || 'stated'} stage); no layout published (dashed)`);
+    parts.push(`extent placed by us from the stated footprint (${fmt(areaM2Of(e))} m²${Number.isFinite(e.area_m2) ? '' : `, converted from ${fmt(e.area_sqft)} sq ft`}${e.count > 1 ? ` × ${e.count}` : ''}, ${e.stage || 'stated'} stage); no layout published (dashed)`);
   }
   const hs = [...new Set(plan.items.map(i => i.heightM))].sort((a, b) => a - b);
-  if (hs.length) parts.push(`heights ${hs.length > 1 ? `${hs[0]}–${hs.at(-1)}` : `~${hs[0]}`} m from the record`);
+  const ft = [...new Set(plan.items.map(i => i.heightFt).filter(Number.isFinite))].sort((a, b) => a - b);
+  const conv = ft.length ? ` (converted from ${ft.length > 1 ? `${ft[0]}–${ft.at(-1)}` : ft[0]} ft)` : '';
+  if (hs.length) parts.push(`heights ${hs.length > 1 ? `${hs[0]}–${hs.at(-1)}` : `~${hs[0]}`} m${conv} from the record`);
   if (plan.outside) parts.push(`${plan.outside} further building${plan.outside > 1 ? 's' : ''} in the record lie${plan.outside > 1 ? '' : 's'} outside the model area`);
   if (/PAN$/.test(rl?.ref || '') && ext.length) parts.push('the red line is from the pre-application notice, a different stage from the stated footprint');
   if (zExag) parts.push(`terrain ×${zExag}, buildings true height on level platforms`);
   if (inPrint) parts.push('included in the print file');
-  return `Proposed data centre${ref}: ${parts.join('; ')}. Contains OS data © Crown copyright and database right 2026.`;
+  return `Proposed data centre${ref}: ${parts.join('; ')}.${osCredit(region)}`;
 }
 const fmt = n => Math.round(n).toLocaleString('en-GB');

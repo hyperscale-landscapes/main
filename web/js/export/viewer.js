@@ -47,6 +47,7 @@ export const MODULES = {
   'hl/pointcloud': 'js/scene/pointcloud.js',
   'hl/pointcloud-math': 'js/scene/pointcloud-math.js',
   'hl/geo': 'js/geo.js',
+  'hl/region': 'js/region.js',
   gifenc: 'vendor/gifenc.js',
 };
 const KEY_OF = Object.fromEntries(Object.entries(MODULES).map(([k, p]) => [p, k]));

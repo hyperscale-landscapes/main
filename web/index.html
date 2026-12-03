@@ -36,12 +36,16 @@
       <div class="pick-controls">
         <fieldset>
           <legend data-i18n="pick.sites"></legend>
-          <label for="site-select" class="visually-hidden">Choose a Scottish hyperscale data centre site</label>
+          <label for="site-select" class="visually-hidden">Choose a hyperscale data centre site</label>
           <select id="site-select"><option value="">Choose a site…</option></select>
           <p class="hint" data-i18n="pick.sites.help"></p>
           <p class="hint"><a href="https://www.google.com/maps/d/viewer?mid=1iGmWc4tSHrLNwDRCFz86dLgBFWWw-Kg" rel="noopener" target="_blank" data-i18n="pick.sites.aprs"></a></p>
           <div id="site-facts" class="site-facts" aria-live="polite" hidden></div>
         </fieldset>
+        <div class="row" hidden>
+          <label for="region-select">Search in</label>
+          <select id="region-select"></select>
+        </div>
         <form id="search" class="row" role="search">
           <label for="q" data-i18n="pick.search"></label>
           <div class="inline"><input id="q" type="search" autocomplete="off" required><button data-i18n="pick.search.button"></button></div>

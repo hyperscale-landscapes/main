@@ -4,6 +4,8 @@ import { setGeologyText, GEOLOGY_TEXT_KEYS } from './export/walls.js';
 import { CELL_MM, LIMITS, MAX_COLS } from './config.js';
 import { allCoords, bboxOfCoords, bboxSizeKm, polygonsOf } from './geo.js';
 import { createPicker } from './picker.js';
+import { scotWater as bundleWater, scotPollution as bundlePollution } from './data/sections.js';
+import { REGIONS, DEFAULT_REGION, region as regionInfo, regionOf, formatDate, formatArea } from './region.js';
 import { listSites, loadSite } from './data/sites.js';
 import { fetchOSM, parseOSM } from './data/overpass.js';
 import { loadElevation, ATTRIBUTION as ELEV_ATTRIBUTION } from './data/elevation.js';
@@ -30,7 +32,7 @@ const spriView = () => {
   if (!sel) return { on: true };
   return { on: true, year: sel.year === sec?.latest_year ? undefined : sel.year, medium: sel.medium, pollutant: sel.pollutant, labels: scene.spriLabelsOn };
 };import { contourCanvas } from './scene/contours.js';
-import { SURFACES, imageryCanvas } from './data/imagery.js';
+import { SURFACES, imageryCanvas, bundleImageryCanvas, isPhoto } from './data/imagery.js';
 import { mountStudio, geologyNote, lookNote } from './scene/studio.js';
 import { PALETTES, EVIDENCE } from './scene/palettes.js';
 import { buildViewer } from './export/viewer.js';
@@ -85,6 +87,8 @@ const picker = createPicker($('map'), {
 
 function setBBox(b, { name = '', site = null, bundle = null } = {}) {
   state.bbox = b; state.name = name; state.site = site; state.bundle = bundle;
+  state.region = regionOf({ site, bundle, bbox: b });   // units, dates and credits follow the area
+  scene?.setUnits(regionInfo(state.region).units);
   state.boundary = null;                    // a new area has no red line until one is supplied
   state.massing = site?.properties?.massing || null;   // a curated site's planning record (proposed data centre)
   const { w, h } = bboxSizeKm(b);
@@ -117,6 +121,9 @@ const boundaryLegend = () => {
   const dc = dcCaption();
   return [red, dc && `Solid line: documented in the planning record; dashed line: indicative. ${dc}`].filter(Boolean).join(' ') || null;
 };
+// The water and pollution sections the app draws (data/sections.js).
+const scotWater = () => bundleWater(state.bundle);
+const scotPollution = () => bundlePollution(state.bundle);
 // The water layers' caption lines, while they are shown (generated from the bundle).
 const waterLegend = () => {
   const w = state.bundle?.water;
@@ -140,7 +147,7 @@ const pollutionLegend = () => [spriCaption(state.bundle?.pollution?.spri, scene?
   emissionsCaption(state.bundle?.pollution?.naei, scene?.emissions?.code, !!scene?.emisOn, { mode: scene?.emissions?.mode, classes: (scene?.emissions?.breaks.length ?? 4) + 1 })].filter(Boolean).join(' ') || null;
 // The proposed data centre's caption line, while it is shown.
 const dcCaption = ({ inPrint = state.dcPrint } = {}) => (state.dcOn && state.dcPlan && state.massing
-  ? dcCaptionLine(state.massing, state.dcPlan, { zExag: state.model?.opts.zExag, inPrint: inPrint && state.dcPlan.items.length > 0 }) : null);
+  ? dcCaptionLine(state.massing, state.dcPlan, { zExag: state.model?.opts.zExag, inPrint: inPrint && state.dcPlan.items.length > 0, region: state.region }) : null);
 // Rings in print mm, as flat [x0, y0, …] arrays.
 const boundaryRings = (polygons, grid) => polygons.flatMap(rings => rings.map(r => r.flatMap(([lon, lat]) => grid.mm(lon, lat).map(v => +v.toFixed(2)))));
 
@@ -148,20 +155,51 @@ const boundaryRings = (polygons, grid) => polygons.flatMap(rings => rings.map(r 
 const SITES = await listSites();
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 {
+  // Grouped by council; with more than one region listed (New York sites
+  // appear with ?dev=1), by region first: "Scotland: Fife", "New York: Albany".
   const sel = $('site-select'), groups = {};
-  for (const s of SITES) (groups[s.local_authority || 'Other'] ||= []).push(s);
+  const regionsListed = [...new Set(SITES.map(s => s.region || DEFAULT_REGION))];
+  const many = regionsListed.length > 1;
+  const order = Object.keys(REGIONS);
+  const sorted = many ? [...SITES].sort((a, b) => order.indexOf(a.region || DEFAULT_REGION) - order.indexOf(b.region || DEFAULT_REGION)) : SITES;
+  for (const s of sorted) {
+    const la = s.local_authority || 'Other';
+    (groups[many ? `${regionInfo(s.region).group}: ${la}` : la] ||= []).push(s);
+  }
   for (const [la, list] of Object.entries(groups)) {
     const og = document.createElement('optgroup'); og.label = la;
     for (const s of list) og.append(new Option(s.status ? `${s.name} (${s.status})` : s.name, s.id));
     sel.append(og);
   }
   sel.onchange = () => { const s = SITES.find(x => x.id === sel.value); if (s) chooseSite(s); };
+  // The place search and the map's start view follow a region; offered only
+  // when more than one region is listed.
+  const rs = $('region-select');
+  state.searchRegion = DEFAULT_REGION;
+  if (many) {   // the legend names Scotland; with New York listed too (dev), name both
+    const lg = document.querySelector('legend[data-i18n="pick.sites"]');
+    if (lg) { lg.removeAttribute('data-i18n'); lg.textContent = `Hyperscale data centre sites: ${regionsListed.map(r => regionInfo(r).group).join(' and ')}`; }
+  }
+  if (many && rs) {
+    for (const r of regionsListed) rs.append(new Option(regionInfo(r).group, r));
+    rs.closest('.row').hidden = false;
+    rs.onchange = () => { state.searchRegion = rs.value; picker.startAt(rs.value); };
+  }
+}
+
+// A site's stated area: hectares (Scotland), or as the record stated it with
+// hectares in brackets (New York: "76 acres (30.8 ha)").
+function siteArea(p) {
+  const conv = p.unit_conversions?.stated_site_area_ha?.match(/^converted from (.+)$/);
+  if (p.region !== 'US-NY') return `${p.stated_site_area_ha} ha`;
+  return conv ? `${esc(conv[1])} (${p.stated_site_area_ha} ha)` : formatArea(p.stated_site_area_ha, p.region);
 }
 
 async function chooseSite(entry) {
   $('site-select').value = entry.id;
   const { site, bundle } = await loadSite(entry);
   const p = site.properties, bb = p.model_bbox;
+  if ($('region-select') && p.region) { $('region-select').value = p.region; state.searchRegion = p.region; }
   picker.showBBox({ minLat: bb.min_lat, maxLat: bb.max_lat, minLon: bb.min_lon, maxLon: bb.max_lon });
   setBBox(state.bbox, { name: p.name, site, bundle });
   // A sourced boundary: the site record's own geometry, else the council's
@@ -178,9 +216,9 @@ async function chooseSite(entry) {
     ${row('Developer', p.developer ? esc(p.developer) + by : null)}
     ${row('Capacity', p.stated_capacity_mw != null ? `${p.stated_capacity_mw} MW${by}` : null)}
     ${row('Grid connection', p.grid_connection_mw != null ? `${p.grid_connection_mw} MW${by}` : null)}
-    ${row('Site area', p.stated_site_area_ha != null ? `${p.stated_site_area_ha} ha${by}` : null)}
+    ${row('Site area', p.stated_site_area_ha != null ? `${siteArea(p)}${by}` : null)}
     ${row('Planning stage', p.status ? esc(p.status) : 'not stated')}
-    ${row('Council', esc(p.local_authority))}
+    ${row(p.region === 'US-NY' ? 'Municipality' : 'Council', esc(p.local_authority))}
   </dl><p>${esc(p.notes)}</p><p class="hint">${esc(p.verification || '')} The marker shows the reported location. Model area: ${esc(p.model_bbox_note || 'a box around the site')}</p><p>${links}</p>`;
 }
 
@@ -188,7 +226,7 @@ $('search').onsubmit = async e => {
   e.preventDefault();
   const ul = $('results'); ul.textContent = '';
   try {
-    for (const r of await picker.search($('q').value)) {
+    for (const r of await picker.search($('q').value, state.searchRegion)) {
       const li = document.createElement('li'), b = document.createElement('button');
       b.type = 'button'; b.textContent = r.name;
       b.onclick = () => { picker.goTo(r.lat, r.lon); state.name = r.name.split(',')[0]; };
@@ -243,8 +281,9 @@ $('options').onsubmit = async e => {
       [state.name || 'Terrain model', 6.0],
       [t('caption.exag', { x: opts.zExag }), 3.6],
       [`${elev.short}; ${OSM_ATTR}`, 3.6],
-      [`Made ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} with Hyperscale Landscapes`, 3.6],
+      [`Made ${formatDate(new Date(), state.region, 'engraving')} with Hyperscale Landscapes`, 3.6],
     ];
+    if (state.region !== DEFAULT_REGION) opts.region = state.region;   // the print's scale bar units
     const model = buildModel({ bbox: state.bbox, elev, osm, opts });
     if (state.boundary) model.vectors.boundary = boundaryRings(state.boundary.polygons, model.grid);   // screen only
     state.model = { model, osm, opts, sources, elev, form: Object.fromEntries(new FormData(e.target)) };
@@ -271,6 +310,7 @@ function showPreview() {
   $('preview').hidden = false; $('export').hidden = false;
   if (!scene) {
     scene = createScene($('view'));
+    scene.setUnits(regionInfo(state.region).units);
     studio = mountStudio($('studio'), scene, {
       caption: () => captionLines({ name: state.name, exaggeration: exaggerationText(), sources: sourcesText(), legend: boundaryLegend(), water: waterLegend(), pollution: pollutionLegend() }),
       filename: () => `${slug()}-${new Date().toISOString().slice(0, 10)}`,
@@ -300,6 +340,8 @@ function showPreview() {
   }
   // Every new model starts on the land-cover surface in the Guthrie look.
   state.surface = 'landcover'; $('surface').value = 'landcover'; $('surface-note').textContent = '';
+  // Surfaces baked into a bundle (NAIP) are offered only when this one has them.
+  for (const o of $('surface').options) if (SURFACES[o.value]?.fromBundle) o.hidden = o.disabled = !state.bundle?.imagery?.[SURFACES[o.value].fromBundle];
   studio.setLook(DEFAULT_LOOK);
   const colours = Object.fromEntries(Object.values(state.layers).map(l => [l.id, l.colour_screen]));
   colours.railDisused = state.layers.rail.colour_screen_disused;
@@ -323,10 +365,10 @@ function showPreview() {
     context: state.bundle?.context || null, bbox: state.bundle?.bbox || null, relief: reliefOf(model, opts),
     contextSlot: $('context-slot'), contextView: pendingView?.ctx ?? state.ctxView, onContextView: v => { state.ctxView = v; writeUrl(); },
     labels: pendingView?.labels ?? scene.labelsOn, onLabels: () => writeUrl(),
-    water: state.bundle?.water || null, waterLayers: state.layers.water?.sublayers || null,
+    water: scotWater(), waterLayers: state.layers.water?.sublayers || null,
     supplyOn: (pendingView?.water ?? waterView()).split(',').includes('supply'),
     runoffOn: (pendingView?.water ?? waterView()).split(',').includes('runoff'), runoffOpacity: scene.runoffOpacity, onWater: () => writeUrl(),
-    pollution: state.bundle?.pollution || null, pollutionLayers: state.layers.pollution?.sublayers || null,
+    pollution: scotPollution(), pollutionLayers: state.layers.pollution?.sublayers || null,
     ...spriStart(), ...naeiStart(), naeiBreaks: state.naeiBreaks, onPollution: () => writeUrl(),
     legendSlot: $('pollution-legend-slot'), onLegend: on => { $('pollution-legend').hidden = !on; showLegends(); } });
   state.ctxView = contextViewValue();
@@ -430,7 +472,7 @@ function exaggerationText() {
   return k === 1 ? t('caption.exag', { x: r(z) }) : `Height exaggerated ×${r(z * k)}; buildings ×${r(k)}`;
 }
 function sourcesText(withWater = true) {
-  const sat = SURFACES[state.surface]?.attribution, w = state.bundle?.water;
+  const sat = surfaceAttribution(), w = state.bundle?.water;
   // screen only (print files use their own fixed sources): the water layers, while shown
   // (the offline viewer adds these itself, as its layers are switched)
   const water = withWater ? [scene?.supplyOn && w?.supply_catchments?.attribution, scene?.runoffOn && w?.surface_water?.attribution, scene?.spriOn && state.bundle?.pollution?.spri?.attribution, scene?.emisOn && state.bundle?.pollution?.naei?.attribution] : [];
@@ -479,6 +521,11 @@ function altText(model, osm) {
 }
 
 // ---------------- Surface: land cover, contours or satellite ----------------
+// The drape's credit: the table's, or for a baked photograph the bundle's.
+function surfaceAttribution() {
+  const S = SURFACES[state.surface];
+  return S?.fromBundle ? state.bundle?.imagery?.[S.fromBundle]?.attribution || null : S?.attribution;
+}
 for (const [id, s] of Object.entries(SURFACES)) $('surface').append(new Option(s.label, id, id === state.surface, id === state.surface));
 async function applySurface(id) {
   const { model, osm, opts, form } = state.model;
@@ -486,7 +533,7 @@ async function applySurface(id) {
   state.surface = id;
   const roads = state.layers.roads.colour_screen;
   // Dark roads disappear into a photograph; draw them light over satellite.
-  scene.setScreenColours({ roads: SURFACES[id]?.layer ? '#f2f2f2' : roads });
+  scene.setScreenColours({ roads: isPhoto(id) ? '#f2f2f2' : roads });
   try {
     if (id === 'landcover') {
       scene.setDrape(state.drape = landcoverCanvas(model.grid, osm.features), 'landcover');
@@ -496,8 +543,11 @@ async function applySurface(id) {
       scene.setDrape(state.drape = c.canvas, 'contours');
       note.textContent = `Contours every ${c.interval} m; heavier line every ${c.indexInterval} m. Drawn from the elevation data used for the model.`;
     } else {
-      note.textContent = 'Loading satellite imagery from EOX…';
-      const img = await imageryCanvas(id, state.bbox, model.grid);
+      const S = SURFACES[id];
+      note.textContent = S.fromBundle ? 'Drawing the aerial photograph…' : 'Loading satellite imagery from EOX…';
+      const img = S.fromBundle
+        ? await bundleImageryCanvas(state.bundle?.imagery?.[S.fromBundle], state.bundle?.bbox, state.bbox, model.grid)
+        : await imageryCanvas(id, state.bbox, model.grid);
       if (state.surface !== id || state.model?.model !== model) return;   // the choice changed while loading
       scene.setDrape(state.drape = img, id);
       note.textContent = SURFACES[id].note;
@@ -538,7 +588,7 @@ $('dl-3mf').onclick = async () => {
       title: state.name || 'Terrain model', parts,
       metadata: {
         Designer: 'Hyperscale Landscapes (browser)',
-        Description: captionText(opts, form, { print: true }) + (dcMesh ? ` ${t('dc.print.note')} ${dcCaptionLine(state.massing, state.dcPlan, { zExag: opts.zExag, inPrint: true })}` : ''),
+        Description: captionText(opts, form, { print: true }) + (dcMesh ? ` ${t('dc.print.note')} ${dcCaptionLine(state.massing, state.dcPlan, { zExag: opts.zExag, inPrint: true, region: state.region })}` : ''),
         Copyright: `${elevAttr()}; Map data ${OSM_ATTR}`,
         LicenseTerms: 'Map data ODbL 1.0',
         CreationDate: new Date().toISOString().slice(0, 10),
@@ -573,14 +623,14 @@ $('dl-viewer').onclick = async () => {
         water: waterView(), runoffOpacity: scene.runoffOpacity, spri: spriView(), naei: naeiView() },
       relief: reliefOf(model, opts),
       props: state.bundle?.props || null, subsurface: state.bundle?.subsurface || null,
-      water: state.bundle?.water ? { section: state.bundle.water, layers: state.layers.water?.sublayers || null } : null,
-      pollution: state.bundle?.pollution ? { section: state.bundle.pollution, layers: state.layers.pollution?.sublayers || null, breaks: state.naeiBreaks } : null,
+      water: scotWater() ? { section: state.bundle.water, layers: state.layers.water?.sublayers || null } : null,
+      pollution: scotPollution() ? { section: state.bundle.pollution, layers: state.layers.pollution?.sublayers || null, breaks: state.naeiBreaks } : null,
       context: state.bundle?.context ? { ...state.bundle.context, model_bbox: state.bundle.bbox } : null,
       datacentre: state.dcPlan || model.vectors?.boundary ? { plan: state.dcPlan, on: !!state.dcOn, boundaryOn: state.boundaryOn !== false,
-        caption: state.dcPlan ? dcCaptionLine(state.massing, state.dcPlan, { zExag: opts.zExag }) : '',
+        caption: state.dcPlan ? dcCaptionLine(state.massing, state.dcPlan, { zExag: opts.zExag, region: state.region }) : '',
         text: { toggle: t('dc.toggle'), toggleWhy: t('dc.toggle.why'), why: t('dc.why'), boundary: t('dc.boundary'), boundaryWhy: t('dc.boundary.why') } } : null,
       text: Object.fromEntries([...EXTRAS_KEYS, ...GEOLOGY_TEXT_KEYS].map(k => [k, t(k)])),
-      sub: `${state.bbox.minLat.toFixed(3)}–${state.bbox.maxLat.toFixed(3)}°N, ${Math.abs(state.bbox.maxLon).toFixed(3)}–${Math.abs(state.bbox.minLon).toFixed(3)}°W · ${w.toFixed(1)} × ${h.toFixed(1)} km · from the ${opts.printSize} mm print model`,
+      sub: `${state.bbox.minLat.toFixed(3)}–${state.bbox.maxLat.toFixed(3)}°N, ${Math.abs(state.bbox.maxLon).toFixed(3)}–${Math.abs(state.bbox.minLon).toFixed(3)}°W · ${regionInfo(state.region).units === 'us' ? `${(w / 1.609344).toFixed(1)} × ${(h / 1.609344).toFixed(1)} mi (${w.toFixed(1)} × ${h.toFixed(1)} km)` : `${w.toFixed(1)} × ${h.toFixed(1)} km`} · from the ${opts.printSize} mm print model`,
       drape: state.drape, drapeKind: state.surface === 'landcover' ? 'landcover' : state.surface,
       alt: draftAlt({ name: state.name, report: model.report, exaggeration: t('caption.exag', { x: opts.zExag }), surface: SURFACES[state.surface].label.toLowerCase() }),
     });
@@ -609,7 +659,7 @@ $('dl-pollution-manifest').onclick = () => {
   save(new Blob([JSON.stringify(m, null, 2)], { type: 'application/json' }), `${slug()}-pollution-manifest.json`);
 };
 function showPollutionDownloads() {
-  $('pollution-downloads').hidden = !state.bundle?.pollution;
+  $('pollution-downloads').hidden = !scotPollution();
   showDataDownloads();
 }
 function showWaterDownloads() {

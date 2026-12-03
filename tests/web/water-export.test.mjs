@@ -89,7 +89,7 @@ test('GeoJSON for Duns: catchments land inside the bbox; SEPA bands keep their s
 test('the manifest is generated from each bundle: SEPA layer ids, Scottish Water layer and date, licence status', () => {
   let n = 0;
   for (const [f, b] of allBundles()) {
-    if (!b.water) continue;
+    if (!b.water?.supply_catchments) continue;   // Scottish water sections only
     const m = waterManifest(b.water, { name: f, bbox: b.bbox, shown: { runoff: true }, generated: '2026-12-02' });
     assert.equal(m.schema, 'hyperscale-landscapes/water-manifest@1');
     const ws = m.layers.supply_catchments, sw = m.layers.surface_water;

@@ -209,12 +209,14 @@ export function createScene(container) {
   if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
   container.appendChild(scaleEl);
   const scaleBarEl = scaleEl.firstChild, scaleLabelEl = scaleEl.querySelector('.scalebar-label');
-  let scaleKey = '', scaleOn = true;
+  let scaleKey = '', scaleOn = true, scaleUnits = 'metric';
   // The scale bar's layer toggle (on by default).
   function showScaleBar(on) { scaleOn = !!on; scaleKey = ''; updateScaleBar(); }
+  // 'metric' (default) or 'us' (feet and miles), from the region.
+  function setUnits(u) { scaleUnits = u === 'us' ? 'us' : 'metric'; scaleKey = ''; updateScaleBar(); }
   function updateScaleBar() {
     const mpp = modelSize && metresPerPx(camera.position.distanceTo(controls.target), camera.fov, container.clientHeight, modelSize.mmPerM);
-    const b = mpp && niceBar(mpp, Math.min(140, container.clientWidth * 0.3));
+    const b = mpp && niceBar(mpp, Math.min(140, container.clientWidth * 0.3), scaleUnits);
     const key = b ? `${b.label}|${b.px.toFixed(1)}` : '';
     if (key === scaleKey) return;
     scaleKey = key; scaleEl.style.display = b && scaleOn ? '' : 'none';
@@ -1445,7 +1447,7 @@ export function createScene(container) {
   }
   function orbitEnd() { if (orbitBase) camera.position.copy(orbitBase.pos); camera.lookAt(controls.target); orbitBase = null; }
 
-  return { renderer, scene, camera, controls, view, meshes, focalMm, setContext, showContext, showEnergy, showLabels, get labelsOn() { return labelsOn; }, contextInfo, showScaleBar, get scaleBarOn() { return scaleOn; }, get apron() { return apron; }, setModel, setDrape, setLook, setVisible, setView, setSpin, setPointBudget, pointCloudInfo, get pointBudget() { return pcBudget; },
+  return { renderer, scene, camera, controls, view, meshes, focalMm, setContext, showContext, showEnergy, showLabels, get labelsOn() { return labelsOn; }, contextInfo, showScaleBar, setUnits, get scaleBarOn() { return scaleOn; }, get apron() { return apron; }, setModel, setDrape, setLook, setVisible, setView, setSpin, setPointBudget, pointCloudInfo, get pointBudget() { return pcBudget; },
     cameraAngles, setCameraAngles, setInkWidth, setBrushwork,
     setSun, setFov, setHeightScale, setBackground, setPrintColours, setScreenColours, setShadow, grab,
     pause, resume, renderAt, keyNudge, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, setWaterSupply, showWaterSupply, get supplyOn() { return supplyOn; }, setSurfaceWater, showSurfaceWater, setSurfaceWaterOpacity, get runoffOn() { return runoffOn; }, setPollutionPins, showPollutionPins, selectPollution, setPollutionLabels, get spriOn() { return spriOn; }, setEmissions, showEmissions, setEmissionsView, get emisOn() { return emisOn; }, get emissions() { return emis ? { ...emis.current, opacity: emis.opacity } : null; }, get spriSelection() { return spri?.selection ?? null; }, get spriLabelsOn() { return spri?.labelsOn ?? true; }, get runoffOpacity() { return runoff?.opacity ?? null; }, get datacentreOn() { return dcOn; } };
