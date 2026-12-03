@@ -88,22 +88,42 @@ def north_arrow(size_mm: float):
     return unary_union([arrow, n])
 
 
-def scale_bar(width_m: float, mm_per_m: float, max_mm: float):
-    """A bar of a round length (m) no longer than ``max_mm``, with its label."""
+FT = 0.3048
+US_BARS_FT = (10560, 5280, 2640, 2000, 1000, 500, 200, 100, 50)
+
+
+def _us_bar(width_m: float, mm_per_m: float, max_mm: float):
+    """A US bar (feet, then miles), as web/js/region.js scaleBar."""
+    for ft in US_BARS_FT:
+        if ft * FT * mm_per_m <= max_mm and ft * FT < width_m:
+            break
+    label = f"{ft / 5280:g} mi" if ft >= 5280 else "1/2 mi" if ft == 2640 else f"{ft:,} ft"
+    return ft * FT, label
+
+
+def scale_bar(width_m: float, mm_per_m: float, max_mm: float, units: str = "metric"):
+    """A bar of a round length (m) no longer than ``max_mm``, with its label.
+    ``units`` "us": a round length in feet or miles (US-NY)."""
+    if units == "us":
+        metres, text = _us_bar(width_m, mm_per_m, max_mm)
+        return _bar(metres * mm_per_m, text), metres
     for metres in (2000, 1000, 500, 250, 200, 100, 50, 20, 10):
         if metres * mm_per_m <= max_mm and metres < width_m:
             break
-    length = metres * mm_per_m
+    return _bar(metres * mm_per_m, f"{metres:g} m" if metres < 1000 else f"{metres / 1000:g} km"), metres
+
+
+def _bar(length: float, text: str):
+    """The bar of ``length`` mm with its ticks and ``text`` above."""
     bar = unary_union([box(0, 0, length, 1.2), box(0, 0, 0.8, 3.0),
                        box(length - 0.8, 0, length, 3.0)])
-    label = text_polygon(f"{metres:g} m" if metres < 1000 else f"{metres / 1000:g} km",
-                         TEXT_MM)
+    label = text_polygon(text, TEXT_MM)
     lb = label.bounds
     label = translate(label, length / 2 - (lb[0] + lb[2]) / 2, 3.0 + 1.0)
-    return unary_union([bar, label]), metres
+    return unary_union([bar, label])
 
 
-def layout(lines_spec, plate_w: float, plate_h: float, mm_per_m: float, width_m: float):
+def layout(lines_spec, plate_w: float, plate_h: float, mm_per_m: float, width_m: float, units: str = "metric"):
     """Compose the underside label (mm, model coordinates, NOT yet mirrored).
 
     ``lines_spec`` is a list of (text, cap_mm).  Long lines are wrapped.
@@ -135,7 +155,7 @@ def layout(lines_spec, plate_w: float, plate_h: float, mm_per_m: float, width_m:
     na = north_arrow(arrow_mm)
     nb = na.bounds
     geoms.append(translate(na, MARGIN_MM - nb[0] + 1, MARGIN_MM - nb[1]))
-    bar, metres = scale_bar(width_m, mm_per_m, max_mm=min(50.0, usable_w * 0.4))
+    bar, metres = scale_bar(width_m, mm_per_m, max_mm=min(50.0, usable_w * 0.4), units=units)
     bb = bar.bounds
     geoms.append(translate(bar, plate_w - MARGIN_MM - bb[2], MARGIN_MM - bb[1]))
     report["scale_bar_m"] = metres

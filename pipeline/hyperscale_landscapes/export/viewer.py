@@ -117,6 +117,31 @@ def landcover_drape(features, bbox, width_px=2048):
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
+def _on(v) -> bool:
+    """JavaScript truthiness (an empty object or list counts), so that these
+    rules agree with web/js/data/sections.js on every bundle."""
+    return isinstance(v, (dict, list)) or v not in (None, False, 0, "")
+
+
+def scot_water(bundle: dict) -> bool:
+    w = bundle.get("water")
+    return _on(w) and isinstance(w, dict) and (_on(w.get("supply_catchments")) or _on(w.get("surface_water")))
+
+
+def scot_pollution(bundle: dict) -> bool:
+    p = bundle.get("pollution")
+    return _on(p) and isinstance(p, dict) and (_on(p.get("spri")) or _on(p.get("naei")))
+
+
+def screen_sections(bundle: dict | None) -> list[str]:
+    """The bundle sections packed for the viewer, as web/js/data/sections.js screenSections."""
+    if not bundle:
+        return []
+    return [k for k, on in (("props", _on(bundle.get("props"))), ("subsurface", _on(bundle.get("subsurface"))),
+                            ("water", scot_water(bundle)), ("pollution", scot_pollution(bundle)),
+                            ("context", _on(bundle.get("context")))) if on]
+
+
 def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
                  sources_text: str, disclosure: str, report: dict,
                  heights=None, relief_min_m: float | None = None, bundle: dict | None = None,
@@ -175,21 +200,29 @@ def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
         if heights is None:
             raise ValueError("offline viewer: a bundle's layers need the height grid")
         bb = bundle["bbox"]
-        if bundle.get("props"):
+        S = screen_sections(bundle)
+        if "props" in S:
             add_json("props", bundle["props"])
-        if bundle.get("subsurface"):
+        if "subsurface" in S:
             add_json("subsurface", bundle["subsurface"])
-        if bundle.get("water"):
+        # Scottish water and pollution sections only (screen_sections): a New
+        # York bundle's are baked but not yet drawn, as in the web app.
+        if "water" in S:
             add_json("water", {"section": bundle["water"], "layers": layers_meta["water"].get("sublayers")})
-        if bundle.get("pollution"):
+        if "pollution" in S:
             breaks = data_dir() / "naei_breaks.json"
             add_json("pollution", {"section": bundle["pollution"], "layers": layers_meta["pollution"].get("sublayers"),
                                    "breaks": json.loads(breaks.read_text()) if breaks.exists() else None})
-        if bundle.get("context"):
+        if "context" in S:
             add_json("context", {**bundle["context"], "model_bbox": bb})
     geom = base64.b64encode(gzip.compress(b"".join(parts), 9)).decode()
     name = opts.name or "Terrain model"
     lt = time.localtime(); date = f"{lt.tm_mday} {time.strftime('%B %Y', lt)}"
+    from .. import regions
+    reg = regions.for_bbox({"min_lat": opts.min_lat, "max_lat": opts.max_lat,
+                            "min_lon": opts.min_lon, "max_lon": opts.max_lon})
+    if reg.units == "us":
+        date = time.strftime(reg.date_format, lt)          # "December 2, 2026"
     caption = {"title": name, "disclosure": disclosure, "sources": sources_text,
                "footer": f"Made {date} with Hyperscale Landscapes",
                "top": f"{name} · {disclosure} · {sources_text.split(';')[0]} and others · {date}"}

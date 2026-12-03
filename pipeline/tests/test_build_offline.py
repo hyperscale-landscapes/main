@@ -144,3 +144,72 @@ def test_offline_viewer_all_layers(offline_cache, tmp_path, monkeypatch):
     if D["screen"]:
         assert "power" not in rows        # the electricity rows stand in for it
         assert set(rows) & {"generation", "storage", "substations", "transmission"}
+
+
+# ---- New York (US-NY brief, Stage 4) ----
+
+def test_us_fixture_build(offline_cache_us, tmp_path):
+    """A New York area builds offline from the US fixture cache: 3DEP
+    elevation, watertight and support-free, with a US date and a scale bar in
+    feet or miles engraved on the base, and no OS credit."""
+    import re
+    from conftest import US_FIXTURE_BBOX
+    m = build(BuildOptions(**US_FIXTURE_BBOX, cache_dir=str(offline_cache_us), out_dir=str(tmp_path)))
+    assert m["provenance"]["elevation"]["id"] == "usgs-3dep-s1m"
+    assert m["layers"]["terrain"]["watertight"] is True
+    assert all(o["watertight"] in (True, None) for o in m["print_objects"].values())
+    assert m["stats"]["support_free"] and m["stats"]["overhang_faces"] < 50
+    assert "3D Elevation Program" in m["attribution"] and "OpenStreetMap" in m["attribution"]
+    assert "Ordnance Survey" not in m["attribution"] and "OS data" not in m["attribution"]
+    lines = " ".join(m["base_label"]["lines"])
+    assert re.search(r"Made (January|February|March|April|May|June|July|August|September|October|November|December) "
+                     r"\d{1,2}, \d{4} with", lines), lines
+    # 0.3048 m per foot: the bar is a round length in feet or miles
+    ft = m["base_label"]["scale_bar_m"] / 0.3048
+    assert abs(ft - round(ft)) < 1e-6 and round(ft) in (50, 100, 200, 500, 1000, 2000, 2640, 5280, 10560)
+
+
+def test_us_viewer_parity(offline_cache_us, tmp_path, monkeypatch):
+    """Browser and Python agree on a New York bundle: the offline viewer packs
+    the sections the web app draws (web/js/data/sections.js), run in Node on
+    every bundle in data/sites, and the viewer's date is a US date."""
+    import gzip
+    import re
+    import shutil
+    import subprocess
+    import pytest
+    from conftest import US_FIXTURE_BBOX
+    from hyperscale_landscapes import pipeline
+    from hyperscale_landscapes.export.viewer import screen_sections, web_dir
+    from hyperscale_landscapes.paths import data_dir
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    files = sorted((data_dir() / "sites").glob("*.bundle.json.gz"))
+    js = ("import { screenSections } from %s;\n"
+          "import fs from 'node:fs'; import zlib from 'node:zlib';\n"
+          "const out = {};\n"
+          "for (const f of JSON.parse(process.argv[1])) out[f] = screenSections(JSON.parse(zlib.gunzipSync(fs.readFileSync(f))));\n"
+          "console.log(JSON.stringify(out));\n") % json.dumps((web_dir() / "js/data/sections.js").as_uri())
+    r = subprocess.run([node, "--input-type=module", "-e", js, json.dumps([str(f) for f in files])],
+                       capture_output=True, text=True, check=True)
+    browser = json.loads(r.stdout)
+    bundles = {str(f): json.loads(gzip.decompress(f.read_bytes())) for f in files}
+    for f, b in bundles.items():
+        assert screen_sections(b) == browser[f], f
+    us = [b for b in bundles.values() if b.get("region") == "US-NY" and b.get("props")]
+    assert us, "no baked New York bundle"
+    assert "water" not in screen_sections(us[0]) and "pollution" not in screen_sections(us[0])
+
+    # the viewer built for a New York area packs exactly those sections
+    bb = {k: US_FIXTURE_BBOX[k] for k in ("min_lat", "max_lat", "min_lon", "max_lon")}
+    fake = {**{k: us[0][k] for k in ("props", "subsurface", "water", "pollution", "context", "region")}, "bbox": bb}
+    monkeypatch.setattr(pipeline, "_screen_bundle", lambda opts, out_dir: fake)
+    m = build(BuildOptions(**US_FIXTURE_BBOX, viewer=True, all_layers=True, labels=False, name="Kenwood fixture",
+                           cache_dir=str(offline_cache_us), out_dir=str(tmp_path)))
+    html = open(m["outputs"]["viewer"], encoding="utf-8").read()
+    D = json.loads(re.search(r'<script id="terrain-data" type="application/json">(.*?)</script>', html, re.S).group(1))
+    packed = [k for k in ("props", "subsurface", "water", "pollution", "context") if k in D["layout"]]
+    assert packed == screen_sections(fake)
+    assert re.search(r"Made [A-Z][a-z]+ \d{1,2}, \d{4} with", D["caption"]["footer"])

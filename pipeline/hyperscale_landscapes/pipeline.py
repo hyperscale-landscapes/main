@@ -935,9 +935,13 @@ def _phase2_hook(ctx, *, terrain, bld_meshes, bld_info, road_meshes, water_meshe
         spec = [(opts.name or "Terrain model", lbl.NAME_MM),
                 (exaggeration_note(opts), lbl.TEXT_MM),
                 (attrib, lbl.TEXT_MM)]
-        spec.append((f"Made {time.strftime('%d %b %Y')} with Hyperscale Landscapes",
-                     lbl.TEXT_MM))
-        label_mm, report = lbl.layout(spec, plate_w, plate_h, w2mm, ctx["width_m"])
+        # The region's date and scale-bar units; Scotland's engraving is unchanged.
+        from . import regions
+        reg = regions.for_bbox({"min_lat": opts.min_lat, "max_lat": opts.max_lat,
+                                "min_lon": opts.min_lon, "max_lon": opts.max_lon})
+        made = time.strftime('%d %b %Y') if reg.units == "metric" else time.strftime(reg.date_format)
+        spec.append((f"Made {made} with Hyperscale Landscapes", lbl.TEXT_MM))
+        label_mm, report = lbl.layout(spec, plate_w, plate_h, w2mm, ctx["width_m"], units=reg.units)
         cutter = lbl.engrave_cutter(label_mm, w2mm, ctx["base_bottom"])
         if cutter is not None:
             terrain = subtract(terrain, cutter)
