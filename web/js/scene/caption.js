@@ -8,16 +8,19 @@
 // A caption may also carry `key`: legend items (scene/legend.js), drawn as a
 // band between the image and the caption when the studio's legend is ticked.
 import { keyBand } from './legend.js';
+import { spell } from '../spelling.js';
 
 export function captionLines({ name, exaggeration, sources, legend = null, water = null, pollution = null, date = new Date() }) {
   const d = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  return {
+  const c = {
     title: name || 'Terrain model',
     disclosure: exaggeration,
     sources, ...(legend ? { legend } : {}), ...(water ? { water } : {}), ...(pollution ? { pollution } : {}),
     footer: `Made ${d} with Hyperscale Landscapes`,
     top: `${name || 'Terrain model'} · ${exaggeration} · ${sources.split(';')[0]} and others · ${d}`,
   };
+  for (const k of Object.keys(c)) if (typeof c[k] === 'string') c[k] = spell(c[k]);   // American spelling on the New York page
+  return c;
 }
 
 function wrap(g, text, maxW) {
