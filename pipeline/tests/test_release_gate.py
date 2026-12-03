@@ -90,5 +90,8 @@ def test_no_us_site_in_the_repository_is_public_with_the_gate_open():
     for s in idx:
         if s.get("region") == "US-NY" and not s.get("dev_only"):
             assert not G.blocking_for(s["id"], g), s["id"]
-    # the repository's own DATA_LICENCES.md parses: the four NY state sources are listed
-    assert len([i for i in g["open"] + g["cleared"] if i["kind"] == "licence"]) >= 4
+    # the repository's own DATA_LICENCES.md parses: the four NY state sources are
+    # listed, and since JC verified them (3 Dec 2026) none is still to verify
+    _, body = G._section((G.repo_root() / "DATA_LICENCES.md").read_text(), G.US_PROVIDERS)
+    assert sum(1 for line in body.splitlines() if line.startswith("| NYS ")) >= 4
+    assert not [i for i in g["open"] if i["kind"] in ("licence", "0c")]

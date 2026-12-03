@@ -179,8 +179,8 @@ def add_sections(bundle: dict, site: dict, site_id: str | None) -> dict:
 
 # ---------------------------------------------------------------- @7: New York
 
-# Sources coded in Stage 3 whose licence is still "to verify" (DATA_LICENCES.md).
-# They are not baked into bundles until JC has verified them.
+# Sources coded in Stage 3. Their licences were verified by JC on 3 Dec 2026
+# (DATA_LICENCES.md), but they are not yet wired into bundles or the browser.
 UNVERIFIED_US = ("dec_remediation", "dec_minerals", "ny_parcels")
 
 
@@ -198,7 +198,7 @@ def add_us_sections(bundle: dict, site: dict, site_id: str | None) -> dict:
       * indigenous: the public view of the site's Indigenous record (indigenous.public_view).
 
     FEMA flood zones are absent (unreachable from here; DATA_LICENCES.md), and
-    the DEC and parcel sources wait on licence verification (UNVERIFIED_US).
+    the DEC and parcel sources are not yet baked (UNVERIFIED_US).
     """
     import base64 as b64
     from . import indigenous
@@ -233,7 +233,7 @@ def add_us_sections(bundle: dict, site: dict, site_id: str | None) -> dict:
         bundle["imagery"] = {"naip": {**img, "data": b64.b64encode(f.read()).decode()}}
     bundle["indigenous"] = public
     bundle["not_baked"] = {"flood": "FEMA NFHL unreachable from this network (held)",
-                           "licence_to_verify": list(UNVERIFIED_US)}
+                           "not_yet_wired": list(UNVERIFIED_US)}
     return bundle
 
 
