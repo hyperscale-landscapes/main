@@ -11,6 +11,13 @@ body.home header.site p.lede-sub { font-size: clamp(1rem, 1.5vw, 1.25rem); color
 body.home h1, body.home h2, body.home h3 { text-wrap: balance; }
 body.home main p, body.home footer.site p, .hero figcaption { text-wrap: pretty; }
 
+/* Licence and AI disclosure under the subtitle: one slim row, both marks at the
+   CC badge's own height so they read as a pair, not as a logo strip */
+body.home header.site p.badges { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: 1.25rem 0 0; white-space: normal; }
+body.home header.site .badges a, body.home header.site .badges img { display: block; flex: none; }
+body.home header.site .badges img { height: clamp(31px, 3vw, 40px); width: auto; }   /* 31px on phones (one line), up to 40px so the AI logo's text stays legible */
+body.home header.site .badges a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
 /* Calls to action */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin: 1.75rem 0 0 !important; }
 .cta { display: inline-block; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 1.05rem;
