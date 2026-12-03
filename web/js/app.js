@@ -23,6 +23,7 @@ import { surfaceCaption } from './scene/surface-water-math.js';
 import { spriCaption, ALL as SPRI_ALL } from './scene/pollution-pins-math.js';
 import { emissionsCaption } from './scene/emissions-drape-math.js';
 import { hasNlcd } from './scene/nlcd-drape.js';
+import { recordLayers, recordsAttribution, recordsCaption } from './scene/record-pins-math.js';
 // The water layers shown, for the URL ('supply', 'runoff', 'supply,runoff' or '').
 const waterView = () => [scene.supplyOn && 'supply', scene.runoffOn && 'runoff'].filter(Boolean).join(',');
 // The NAEI drape shown, for the URL (urlstate.naeiParam).
@@ -148,6 +149,7 @@ function naeiStart() {
 }
 // The pollution layers' caption lines, while shown (generated from the bundle; kept apart).
 const pollutionLegend = () => [spriCaption(state.bundle?.pollution?.spri, scene?.spriSelection, !!scene?.spriOn),
+  state.records?.length && scene ? recordsCaption(state.records, scene.recordsShown) : null,
   emissionsCaption(state.bundle?.pollution?.naei, scene?.emissions?.code, !!scene?.emisOn, { mode: scene?.emissions?.mode, classes: (scene?.emissions?.breaks.length ?? 4) + 1 })].filter(Boolean).join(' ') || null;
 // The proposed data centre's caption line, while it is shown.
 const dcCaption = ({ inPrint = state.dcPrint } = {}) => (state.dcOn && state.dcPlan && state.massing
@@ -397,7 +399,8 @@ function showPreview() {
     runoffOn: (pendingView?.water ?? waterView()).split(',').includes('runoff'), runoffOpacity: scene.runoffOpacity, onWater: () => writeUrl(),
     pollution: scotPollution(), pollutionLayers: state.layers.pollution?.sublayers || null,
     ...spriStart(), ...naeiStart(), naeiBreaks: state.naeiBreaks, onPollution: () => writeUrl(),
-    legendSlot: $('pollution-legend-slot'), onLegend: on => { $('pollution-legend').hidden = !on; showLegends(); } });
+    legendSlot: $('pollution-legend-slot'), onLegend: on => { $('pollution-legend').hidden = !on; showLegends(); },
+    records: state.records = recordLayers(state.bundle), bundle: state.bundle, recordsOn: [...(scene.recordsShown || [])], onRecords: () => refreshCaption() });
   state.ctxView = contextViewValue();
   mountScaleRow(ul, scene, { text: t, after: $('style-slot').querySelector('[name=mist]')?.closest('label') });
   showWaterDownloads();
@@ -502,7 +505,8 @@ function sourcesText(withWater = true) {
   const sat = surfaceAttribution(), w = state.bundle?.water;
   // screen only (print files use their own fixed sources): the water layers, while shown
   // (the offline viewer adds these itself, as its layers are switched)
-  const water = withWater ? [scene?.supplyOn && w?.supply_catchments?.attribution, scene?.runoffOn && w?.surface_water?.attribution, scene?.spriOn && state.bundle?.pollution?.spri?.attribution, scene?.emisOn && state.bundle?.pollution?.naei?.attribution] : [];
+  const water = withWater ? [scene?.supplyOn && w?.supply_catchments?.attribution, scene?.runoffOn && w?.surface_water?.attribution, scene?.spriOn && state.bundle?.pollution?.spri?.attribution, scene?.emisOn && state.bundle?.pollution?.naei?.attribution,
+    ...(state.records?.length && scene ? recordsAttribution(state.records, scene.recordsShown) : [])] : [];
   return [elevAttr(), `Map data ${OSM_ATTR}`, sat, ...water].filter(Boolean).join('; ');
 }
 function printColourMap() {

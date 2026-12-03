@@ -4,6 +4,7 @@
 // from the site bundle and all screen only.
 import { EVIDENCE } from './palettes.js';
 import { SW_COLOURS, legendRows } from './surface-water-math.js';
+import { SHAPES } from './record-pins-math.js';
 import { ALL, MEDIUM_COLOURS, NONE_COLOUR, PIN, mediaOptions, pinLegend, pollutantOptions, scaleNote } from './pollution-pins-math.js';
 import { RAMP, legendRows as emissionLegend, unitLabel } from './emissions-drape-math.js';
 
@@ -39,7 +40,8 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
   contextSlot = null, contextView = null, onContextView = () => {}, labels = false, onLabels = () => {},
   water = null, waterLayers = null, supplyOn = false, runoffOn = false, runoffOpacity = null, onWater = () => {},
   pollution = null, pollutionLayers = null, spriOn = false, spriSelection = null, spriLabels = true, onPollution = () => {},
-  naeiOn = false, naeiView = null, naeiBreaks = null, legendSlot = null, onLegend = () => {} }) {
+  naeiOn = false, naeiView = null, naeiBreaks = null, legendSlot = null, onLegend = () => {},
+  records = [], bundle = null, recordsOn = [], onRecords = () => {} }) {
   treeSlot?.querySelector('[data-tree-factor]')?.parentElement.remove();   // a rebuild: drop the last model's slider
   const pc = scene.setProps(props, { grid, heights, zExag, seed });
   // Turbines, pylons and lines have no rows of their own: the electricity
@@ -253,6 +255,23 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
       if (naeiOn && runoffBox?.checked) runoffBox.checked = false;
     }
   }
+  // New York record pins (record-pins-math.js): one row per source with
+  // something within 2 km, each off by default and kept to its own evidence
+  // class (the head's shape).
+  ul.querySelectorAll('[data-pollution^="us-"]').forEach(b => b.closest('li').remove());
+  const rec = scene.setRecordPins(records, bundle, { grid, heights, shown: recordsOn });
+  if (rec) {
+    for (const L of records) {
+      const li = document.createElement('li'), on = recordsOn.includes(L.id);
+      const shape = SHAPES[L.evidence], r = shape === 'circle' ? '50%' : '0';
+      const swatch = `background:${L.colour};border-radius:${r};outline:1.5px solid ${EVIDENCE.coal};outline-offset:-1.5px;${shape === 'diamond' ? 'transform:rotate(45deg) scale(.8);' : ''}`;
+      const inside = L.records.filter(x => x.in_bbox).length;
+      li.innerHTML = `<label class="check"><input type="checkbox"${on ? ' checked' : ''} data-pollution="us-${L.id}"><span class="swatch" style="${swatch}"></span>${L.name} (${inside} on the model, ${L.records.length - inside} within 2 km)${whyButton(text('preview.why'))}</label>
+        ${whyBox(`<p>${L.why}</p><p class="hint">${L.evidence}. ${L.section?.attribution || ''}</p>`)}`;
+      ul.append(li);
+      li.querySelector('input').onchange = e => { scene.showRecordLayer(L.id, e.target.checked); onRecords(); onChange(); };
+    }
+  }
   // The legend slot: hidden with no pollution layers; a note while none of them is on.
   function syncLegend() {
     if (!legendSlot) return;
@@ -319,7 +338,7 @@ export function mountExtras(ul, scene, { props, subsurface, grid, heights, zExag
     li.querySelector('[data-labels]').onchange = e => { scene.showLabels(e.target.checked); onLabels(e.target.checked); onChange(); };
   }
   wireWhy(ul);
-  return { props: pc, pits: pitCounts, context: ctx, supply, runoff, spri, naei, setContextView: v => setView(v) };
+  return { props: pc, pits: pitCounts, context: ctx, supply, runoff, spri, naei, records: rec, setContextView: v => setView(v) };
 }
 
 // The scale bar's row in the layer list (on by default; screen only, as the bar).
