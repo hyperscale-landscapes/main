@@ -1,0 +1,89 @@
+/* Home page v2 (web/index-v2.html), on top of app.css: same type (Inter),
+   colours, header and footer. One giant line (the title); everything else
+   steps down from it. Dec 2026. */
+
+body.home header.site { border-bottom: 0; padding-bottom: 1.75rem; }
+body.home header.site p.lede { font-weight: 700; white-space: normal; font-size: clamp(1.2rem, 2.4vw, 2rem); line-height: 1.2; margin-top: 1rem; max-width: none; }
+body.home header.site p.lede .nb { white-space: nowrap; }   /* one line if it fits, else break after "Models" */
+body.home header.site p.lede-sub { font-size: clamp(1rem, 1.5vw, 1.25rem); color: var(--grey); margin-top: .5rem; }
+
+/* Line breaks: balanced headings, no one-word last lines in running text */
+body.home h1, body.home h2, body.home h3 { text-wrap: balance; }
+body.home main p, body.home footer.site p, .hero figcaption { text-wrap: pretty; }
+
+/* Licence and AI disclosure under the subtitle: one slim row, both marks at the
+   CC badge's own height so they read as a pair, not as a logo strip */
+body.home header.site p.badges { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; margin: 1.25rem 0 0; white-space: normal; }
+body.home header.site .badges a, body.home header.site .badges img { display: block; flex: none; }
+body.home header.site .badges img { height: clamp(31px, 3vw, 40px); width: auto; }   /* 31px on phones (one line), up to 40px so the AI logo's text stays legible */
+body.home header.site .badges a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* Calls to action */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin: 1.75rem 0 0 !important; }
+.cta { display: inline-block; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 1.05rem;
+  padding: .8rem 1.3rem; text-decoration: none; border: 2px solid var(--ink); }
+.cta:hover, .cta:focus-visible { background: var(--paper); color: var(--ink); }
+.cta-quiet { font-weight: 700; font-size: 1.05rem; }
+.cta:focus-visible, .cta-quiet:focus-visible, .regions a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* Shared section rhythm and heading scale */
+body.home main > section { margin: 0 0 5rem; }
+body.home main h2 { font-size: clamp(1.75rem, 3.6vw, 2.6rem); font-weight: 700; letter-spacing: -0.025em; line-height: 1.05; margin: 0 0 1.5rem; }
+body.home main h3 { font-size: clamp(1.25rem, 2vw, 1.6rem); font-weight: 700; letter-spacing: -0.015em; line-height: 1.15; margin: 0 0 .5rem; }
+
+/* Hero */
+.hero { margin: 0 0 5rem; }
+.hero img { display: block; width: 100%; height: auto; }
+.hero figcaption { font-size: .95rem; line-height: 1.45; color: var(--grey); margin-top: .75rem; max-width: none; }
+.hero figcaption strong { color: var(--ink); }
+.key-red { color: #d4351c; font-weight: 700; }   /* matches the boundary line in the render */
+
+/* What you can make */
+.what .row { display: grid; grid-template-columns: 1fr; gap: 1rem 3rem; align-items: center; margin-bottom: 3rem; }
+.what img { display: block; width: 100%; height: auto; }
+.what img.plan { aspect-ratio: 16 / 9; object-fit: cover; }   /* crop the plan so it doesn't tower over its caption */
+.what abbr { text-decoration: none; }
+.what .row p { font-size: clamp(1.05rem, 1.6vw, 1.3rem); line-height: 1.4; margin: 0; max-width: 30ch; }
+.what .data-note { font-size: 1rem; line-height: 1.5; color: var(--grey); max-width: 70ch; margin: 0; padding-top: 1.5rem; border-top: 1px solid var(--faint); }
+.what .data-note a { color: var(--ink); white-space: nowrap; }
+@media (min-width: 48rem) { .what .row { grid-template-columns: 3fr 2fr; } }
+
+/* Coverage */
+.coverage .sub { font-size: clamp(1.05rem, 1.6vw, 1.3rem); line-height: 1.35; margin: -.75rem 0 2rem; }
+.regions { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 2.5rem 2rem; }
+@media (min-width: 40rem) { .regions { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 64rem) { .regions { grid-template-columns: repeat(3, 1fr); } }
+.regions a { display: block; text-decoration: none; height: 100%; }
+.regions .thumb { position: relative; display: block; aspect-ratio: 1200 / 752; background: #05080a; overflow: hidden; }
+.regions .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+.regions a:hover .thumb img { transform: scale(1.03); }
+.regions .badge { position: absolute; top: .75rem; left: .75rem; background: var(--paper); color: var(--ink);
+  font-size: .8rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; padding: .3rem .55rem; }
+.regions .country { display: block; font-size: clamp(1.75rem, 3vw, 2.4rem); font-weight: 700; letter-spacing: -0.025em; line-height: 1; margin: 1rem 0 0; }
+.regions .area { display: block; font-size: 1.1rem; font-weight: 700; margin-top: .4rem; }
+.regions .go { display: block; margin-top: .6rem; color: var(--grey); }
+.regions a:hover .country, .regions a:focus-visible .country { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .12em; }
+.regions a:hover .go { color: var(--ink); }
+.regions .suggest .thumb { background: transparent; border: 2px dashed var(--grey); display: grid; place-items: center; }
+.regions .suggest .plus { font-size: 4rem; font-weight: 300; line-height: 1; color: var(--grey); }
+.regions .suggest .country { color: var(--grey); }
+.regions .suggest a:hover .country { color: var(--ink); }
+
+/* Why */
+.why .cols { display: grid; grid-template-columns: 1fr; gap: 1.25rem 3rem; }
+.why p { font-size: clamp(1.15rem, 1.9vw, 1.5rem); line-height: 1.35; margin: 0; max-width: 32ch; }
+@media (min-width: 48rem) { .why .cols { grid-template-columns: 1fr 1fr; } }
+
+/* Footer: logos once, here */
+body.home footer.site { border-top: 1px solid var(--rule); padding-top: 2rem; }
+body.home footer.site p.made { color: var(--ink); margin-bottom: .75rem; }
+body.home footer.site p { max-width: 110ch; }
+body.home footer.site .logos > img, body.home footer.site .logos > a.ai-label { min-width: 0; }
+
+/* Dark mode: the black-on-white logo becomes white-on-black instead of a bright box */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ai-logo { filter: invert(1); }
+}
+:root[data-theme="dark"] .ai-logo { filter: invert(1); }
+
+@media (prefers-reduced-motion: reduce) { .regions .thumb img { transition: none; } }

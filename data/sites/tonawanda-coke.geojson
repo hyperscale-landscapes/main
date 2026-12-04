@@ -1,0 +1,128 @@
+{
+  "type": "Feature",
+  "geometry": null,
+  "properties": {
+    "id": "tonawanda-coke",
+    "name": "Tonawanda Coke site, Town of Tonawanda, Erie County, NY",
+    "site_role": "data centre",
+    "region": "US-NY",
+    "dev_only": true,
+    "developer": "Riverview Innovation & Technology Campus, Inc.",
+    "local_authority": "Town of Tonawanda",
+    "local_authority_source": "municipal records and NYISO workbook (county)",
+    "jurisdiction": {
+      "state": "NY",
+      "county": "Erie",
+      "municipality": "Tonawanda",
+      "municipality_type": "town",
+      "lead_agency": null
+    },
+    "status": "paused",
+    "planning_refs": [
+      {
+        "ref": "NYISO Q1726 (Data & Technology Campus, 300 MW)",
+        "kind": "NYISO queue",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "date": "2025-01-31"
+      }
+    ],
+    "stated_capacity_mw": 300,
+    "grid_connection_mw": 300,
+    "stated_height_m": null,
+    "stated_floor_area_m2": 46452,
+    "stated_floor_area_sqft": 500000,
+    "stated_site_area_ha": 56.7,
+    "stated_building_area_ha": null,
+    "unit_conversions": {
+      "stated_site_area_ha": "converted from 140 acres",
+      "stated_floor_area_m2": "converted from 500,000 sq ft"
+    },
+    "footprint_precision": null,
+    "massing_source": null,
+    "location": [
+      -78.9262,
+      42.9823
+    ],
+    "location_precision": "the former Tonawanda Coke works (OpenStreetMap)",
+    "reported_by": "Buffalo Toronto Public Media",
+    "verification": "Grid connection 300 MW from the NYISO workbook (record). Floor area and site area as reported by Buffalo Toronto Public Media; not yet checked against the record.",
+    "sources": [
+      {
+        "title": "NYISO Interconnection Queue workbook (Load Projects), Last-Modified 13 Nov 2026",
+        "publisher": "NYISO",
+        "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+        "accessed": "2026-12-03"
+      },
+      {
+        "title": "Residents pack meeting to oppose proposed data center at Tonawanda Coke site",
+        "publisher": "Buffalo Toronto Public Media",
+        "url": "https://www.btpm.org/local/2026-06-04/residents-pack-meeting-to-oppose-proposed-data-center-at-tonawanda-coke-site",
+        "accessed": "2026-12-03"
+      },
+      {
+        "title": "Tonawanda Town Board passes data center moratorium",
+        "publisher": "Buffalo Toronto Public Media",
+        "url": "https://www.btpm.org/local/2026-08-04/tonawanda-town-board-passes-data-center-moratorium",
+        "accessed": "2026-12-03"
+      }
+    ],
+    "last_verified": "2026-12-03",
+    "licence": "CC-BY-4.0",
+    "notes": "Town of Tonawanda, Erie County: no connection with the Tonawanda Seneca Nation, about 30 miles east. Former coke works on the Niagara River, facing Grand Island.",
+    "events": [
+      {
+        "date": "2026-06-03",
+        "event": "Planning board tables the application until a revised site plan is submitted",
+        "source": "https://www.btpm.org/local/2026-06-03/data-center-project-at-former-tonawanda-coke-site-on-hold",
+        "confidence": "reported"
+      },
+      {
+        "date": "2026-08",
+        "event": "Town board adopts a one-year moratorium on data centres of 20 MW or more",
+        "source": "https://www.btpm.org/local/2026-08-04/tonawanda-town-board-passes-data-center-moratorium",
+        "confidence": "reported"
+      }
+    ],
+    "model_bbox": {
+      "min_lat": 42.97511,
+      "max_lat": 42.98949,
+      "min_lon": -78.94585,
+      "max_lon": -78.90655
+    },
+    "model_bbox_note": "3.2 × 1.6 km (east–west × north–south) centred on the site marker; a modelling extent, not a site boundary.",
+    "indigenous_context": {
+      "tier": null,
+      "proposed_tier": "B or C",
+      "boundary_intersects": false,
+      "boundary_source": "Census TIGERweb AIANNHA (current), layers 2-4 (federal reservations, off-reservation trust lands, state reservations); queried 2026-12-03",
+      "boundary_nearest": "Tuscarora Nation Reservation, 17.0 km (Tonawanda Reservation 34.9 km)",
+      "nations": [
+        {
+          "self_name": "Seneca Nation",
+          "governing_bodies": [
+            "Seneca Nation"
+          ],
+          "relation": "Claim to the Niagara River islands filed 1993, dismissed (W.D.N.Y. 2002; 2d Cir. 2004); the Nation's own current words not yet read"
+        },
+        {
+          "self_name": "Tonawanda Seneca Nation",
+          "governing_bodies": [
+            "Tonawanda Seneca Nation"
+          ],
+          "relation": "Intervened in the islands claim only (W.D.N.Y. 2002)"
+        },
+        {
+          "self_name": "Tuscarora Nation",
+          "governing_bodies": [
+            "Tuscarora Nation"
+          ],
+          "relation": "Nearest reservation, 17 km (TIGER)"
+        }
+      ],
+      "contact_status": "none",
+      "contact_log": [],
+      "decided_by": null,
+      "decided_on": null
+    }
+  }
+}

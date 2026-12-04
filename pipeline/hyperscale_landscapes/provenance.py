@@ -33,6 +33,15 @@ SOURCES: dict[str, dict] = {
         "url": "https://registry.opendata.aws/copernicus-dem/",
         "status": "to verify",
     },
+    "usgs-3dep-s1m": {
+        "name": "USGS 3D Elevation Program (3DEP) Seamless 1-m DEM (S1M)",
+        "licence": "US Government work, public domain (17 U.S.C. § 105)",
+        "short": "Elevation: USGS 3DEP 1 m (public domain)",
+        "attribution": ("Elevation: U.S. Geological Survey, 3D Elevation Program, Seamless 1-m DEM (S1M), "
+                        "doi:10.5066/P13LJKFS (public domain)"),
+        "url": "https://doi.org/10.5066/P13LJKFS",
+        "status": "checked 3 Dec 2026",
+    },
     "scottish-lidar": {
         "name": "Scottish Public Sector LiDAR (Scottish Remote Sensing Portal)",
         "licence": "OGL-UK-3.0",

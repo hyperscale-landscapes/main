@@ -22,6 +22,7 @@ import { createWaterSupply } from './water-supply.js';
 import { createSurfaceWater } from './surface-water.js';
 import { createPollutionPins } from './pollution-pins.js';
 import { createEmissionsDrape } from './emissions-drape.js';
+import { createRecordPins } from './record-pins.js';
 import { smoothTerrain, gridMesh, liftWalls, borderEdges } from './screenterrain.js';
 import { paintCarto, paintWater, recolourData, heightMetres, seaCanvas, hazeRange, glyphPoints } from './carto.js';
 import { reliefCanvas } from './contours.js';
@@ -33,6 +34,7 @@ import { metresPerPx, niceBar } from './scalebar.js';
 import { heightSampler } from './props-math.js';
 import { decodeTrees } from '../data/props.js';
 import { createDatacentre } from './datacentre.js';
+import { paintNlcd } from './nlcd-drape.js';
 import { cutTerrain, restoreTerrain, insideItems } from './datacentre-math.js';
 export { layerSwatch } from './palettes.js';
 
@@ -209,12 +211,14 @@ export function createScene(container) {
   if (getComputedStyle(container).position === 'static') container.style.position = 'relative';
   container.appendChild(scaleEl);
   const scaleBarEl = scaleEl.firstChild, scaleLabelEl = scaleEl.querySelector('.scalebar-label');
-  let scaleKey = '', scaleOn = true;
+  let scaleKey = '', scaleOn = true, scaleUnits = 'metric';
   // The scale bar's layer toggle (on by default).
   function showScaleBar(on) { scaleOn = !!on; scaleKey = ''; updateScaleBar(); }
+  // 'metric' (default) or 'us' (feet and miles), from the region.
+  function setUnits(u) { scaleUnits = u === 'us' ? 'us' : 'metric'; scaleKey = ''; updateScaleBar(); }
   function updateScaleBar() {
     const mpp = modelSize && metresPerPx(camera.position.distanceTo(controls.target), camera.fov, container.clientHeight, modelSize.mmPerM);
-    const b = mpp && niceBar(mpp, Math.min(140, container.clientWidth * 0.3));
+    const b = mpp && niceBar(mpp, Math.min(140, container.clientWidth * 0.3), scaleUnits);
     const key = b ? `${b.label}|${b.px.toFixed(1)}` : '';
     if (key === scaleKey) return;
     scaleKey = key; scaleEl.style.display = b && scaleOn ? '' : 'none';
@@ -247,7 +251,7 @@ export function createScene(container) {
     if (pc && pc.group.visible) pc.update(camera, renderer, controls.target);
     renderer.render(scene, camera);
     const inked = stylisedLook(view.look) && view.ink && lookDef(view.look).inkPass !== false;
-    if (inked) ink.render(scene, camera, { hide: [ground, ...[...INKLESS, ...(painted() ? [] : POWER_AREA_MESHES)].map(id => meshes[id]).filter(Boolean), ...(props?.parts.lines || []), ...(props?.parts.trees || []), ...(pits ? [pits.group] : []), ...(supply ? [supply.group] : []), ...(spri ? [spri.group] : []), ...(dc ? [dc.group] : []), ...(apron ? apron.inkHide : [])], joinApron: !!apron && (apronOn || energyOn) && apron.root.visible });
+    if (inked) ink.render(scene, camera, { hide: [ground, ...[...INKLESS, ...(painted() ? [] : POWER_AREA_MESHES)].map(id => meshes[id]).filter(Boolean), ...(props?.parts.lines || []), ...(props?.parts.trees || []), ...(pits ? [pits.group] : []), ...(supply ? [supply.group] : []), ...(spri ? [spri.group] : []), ...(records ? [records.group] : []), ...(dc ? [dc.group] : []), ...(apron ? apron.inkHide : [])], joinApron: !!apron && (apronOn || energyOn) && apron.root.visible });
     if (inked && dc && dcOn) redrawDatacentre();
   }
 
@@ -264,6 +268,7 @@ export function createScene(container) {
   let runoff = null, runoffOn = false;             // SEPA surface-water extents (setSurfaceWater; off by default)
   let supply = null, supplyOn = false;             // Scottish Water supply catchments (setWaterSupply; off by default)
   let spri = null, spriOn = false;                 // SPRI pins (setPollutionPins; off by default)
+  let records = null;                              // New York record pins (setRecordPins; each layer off by default)
   let emis = null, emisOn = false;                 // NAEI emissions drape (setEmissions; off by default)
   let propsSection = null;     // the bundle's props, for crowns and glyphs
   let pc = null, pcBudget = PALETTES.pointcloud.pc.budget, pcBoundaryKey = null;   // the Point Cloud look (built on first use per model)
@@ -930,7 +935,7 @@ export function createScene(container) {
     geology?.dispose(); geology = null;
     pits?.dispose(); pits = null;
     supply?.dispose(); supply = null;
-    spri?.dispose(); spri = null; hidePinCard();
+    spri?.dispose(); spri = null; records?.dispose(); records = null; hidePinCard();
     runoff = null; emis = null;
     apron?.dispose(); apron = null; apronEdge = null;
     vectors = vec; modelSize = { Wmm: grid.Wmm, Hmm: grid.Hmm, mmPerM: grid.mmPerM };
@@ -1209,6 +1214,16 @@ export function createScene(container) {
   function showPollutionPins(on) { spriOn = !!on; spri?.setVisible(spriOn); if (!spriOn) hidePinCard(); }
   function selectPollution(sel) { if (!spri) return; spri.select(sel); if (pinCardPin) showPinCard(pinCardPin, pinCardAt, pinCardSticky); }
   function setPollutionLabels(on) { spri?.setLabels(on); }
+  // ---- New York record pins (TRI, NEI, EIA-860, DEC; screen only) ----
+  function setRecordPins(layers, bundle, { grid, heights, shown = [] } = {}) {
+    records?.dispose(); records = null; hidePinCard();
+    if (layers?.length && meshes.terrain) {
+      records = createRecordPins({ layers, bundle, grid, heights, ink: PALETTES.field.ink });
+      if (records) { inner.add(records.group); for (const id of shown) records.setLayer(id, true); }
+    }
+    return records ? records.counts : null;
+  }
+  function showRecordLayer(id, on) { records?.setLayer(id, on); if (!on && pinCardPin?.layer?.id === id) hidePinCard(); }
   // The pin card: shown while the pointer is over a head; a click keeps it open.
   const pinCard = document.createElement('div');
   pinCard.className = 'pin-card'; pinCard.hidden = true;
@@ -1216,7 +1231,7 @@ export function createScene(container) {
   let pinCardPin = null, pinCardAt = null, pinCardSticky = false;
   function showPinCard(pin, at, sticky) {
     pinCardPin = pin; pinCardAt = at; pinCardSticky = sticky;
-    pinCard.innerHTML = (sticky ? '<button type="button" class="pin-card-close" aria-label="Close">×</button>' : '') + spri.card(pin);
+    pinCard.innerHTML = (sticky ? '<button type="button" class="pin-card-close" aria-label="Close">×</button>' : '') + (pin.layer ? records.card(pin) : spri.card(pin));
     pinCard.hidden = false; pinCard.classList.toggle('sticky', sticky);
     const W = container.clientWidth, H = container.clientHeight, w = pinCard.offsetWidth, h = pinCard.offsetHeight;
     pinCard.style.left = `${Math.max(8, Math.min(W - w - 8, at.x + 16))}px`;
@@ -1225,16 +1240,18 @@ export function createScene(container) {
   }
   function hidePinCard() { pinCard.hidden = true; pinCardPin = null; pinCardSticky = false; }
   const pinRay = new THREE.Raycaster(), pinNdc = new THREE.Vector2();
+  const pinsLive = () => (spri && spriOn) || (records && records.shown().size > 0);
   function pinAt(e) {
-    if (!spri || !spriOn) return null;
+    if (!pinsLive()) return null;
     const r = renderer.domElement.getBoundingClientRect();
     pinNdc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     pinRay.setFromCamera(pinNdc, camera);
-    return { pin: spri.pick(pinRay), at: { x: e.clientX - r.left, y: e.clientY - r.top } };
+    const pin = (spri && spriOn ? spri.pick(pinRay) : null) || (records ? records.pick(pinRay) : null);
+    return { pin, at: { x: e.clientX - r.left, y: e.clientY - r.top } };
   }
   let pinMoveQueued = null;
   renderer.domElement.addEventListener('pointermove', e => {
-    if (!spri || !spriOn || pinCardSticky || e.buttons) return;
+    if (!pinsLive() || pinCardSticky || e.buttons) return;
     if (pinMoveQueued) { pinMoveQueued = e; return; }
     pinMoveQueued = e;
     requestAnimationFrame(() => {
@@ -1445,10 +1462,10 @@ export function createScene(container) {
   }
   function orbitEnd() { if (orbitBase) camera.position.copy(orbitBase.pos); camera.lookAt(controls.target); orbitBase = null; }
 
-  return { renderer, scene, camera, controls, view, meshes, focalMm, setContext, showContext, showEnergy, showLabels, get labelsOn() { return labelsOn; }, contextInfo, showScaleBar, get scaleBarOn() { return scaleOn; }, get apron() { return apron; }, setModel, setDrape, setLook, setVisible, setView, setSpin, setPointBudget, pointCloudInfo, get pointBudget() { return pcBudget; },
+  return { renderer, scene, camera, controls, view, meshes, focalMm, setContext, showContext, showEnergy, showLabels, get labelsOn() { return labelsOn; }, contextInfo, showScaleBar, setUnits, get scaleBarOn() { return scaleOn; }, get apron() { return apron; }, setModel, setDrape, setLook, setVisible, setView, setSpin, setPointBudget, pointCloudInfo, get pointBudget() { return pcBudget; },
     cameraAngles, setCameraAngles, setInkWidth, setBrushwork,
     setSun, setFov, setHeightScale, setBackground, setPrintColours, setScreenColours, setShadow, grab,
-    pause, resume, renderAt, keyNudge, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, setWaterSupply, showWaterSupply, get supplyOn() { return supplyOn; }, setSurfaceWater, showSurfaceWater, setSurfaceWaterOpacity, get runoffOn() { return runoffOn; }, setPollutionPins, showPollutionPins, selectPollution, setPollutionLabels, get spriOn() { return spriOn; }, setEmissions, showEmissions, setEmissionsView, get emisOn() { return emisOn; }, get emissions() { return emis ? { ...emis.current, opacity: emis.opacity } : null; }, get spriSelection() { return spri?.selection ?? null; }, get spriLabelsOn() { return spri?.labelsOn ?? true; }, get runoffOpacity() { return runoff?.opacity ?? null; }, get datacentreOn() { return dcOn; } };
+    pause, resume, renderAt, keyNudge, orbitStart, orbitTo, orbitEnd, setCarto, setMist, setContours, lookNotes, cartoInfo, electricity, setGeology, showGeology, setGeologyLabels, setPits, showPits, showPitClass, get geology() { return (geology || pits) && { walls: !!geology, panel: geology?.panel, on: geologyOn, shown: !!geology?.mesh.visible || (!!pits && pitsOn && pits.anyShown), attribution: geology?.attribution ?? pitsMeta.attribution, sub: geology?.sub ?? pitsMeta.sub, instance: geology, nonCommercial: geology ? geology.nonCommercial : pitsMeta.nonCommercial }; }, setProps, setPropsVisible, setTreeFactor, get props() { return props; }, get pits() { return pits; }, setDatacentre, showDatacentre, datacentreInfo, showBoundary, get boundaryOn() { return boundaryOn; }, setWaterSupply, showWaterSupply, get supplyOn() { return supplyOn; }, setSurfaceWater, showSurfaceWater, setSurfaceWaterOpacity, get runoffOn() { return runoffOn; }, setPollutionPins, showPollutionPins, selectPollution, setPollutionLabels, setRecordPins, showRecordLayer, get recordsShown() { return records ? records.shown() : new Set(); }, get spriOn() { return spriOn; }, setEmissions, showEmissions, setEmissionsView, get emisOn() { return emisOn; }, get emissions() { return emis ? { ...emis.current, opacity: emis.opacity } : null; }, get spriSelection() { return spri?.selection ?? null; }, get spriLabelsOn() { return spri?.labelsOn ?? true; }, get runoffOpacity() { return runoff?.opacity ?? null; }, get datacentreOn() { return dcOn; } };
 }
 
 // Separate wall triangles (|normal z| small) from the top cap and the
@@ -1542,11 +1559,15 @@ function gradient(stops) {
 }
 
 // Land-cover colours drawn to a canvas the shape of the model (north up).
-export function landcoverCanvas(grid, features, widthPx = 2048) {
+// With `nlcd` (a New York bundle's landcover section and the bundle's bbox),
+// the NLCD classes are the ground and OSM land cover is drawn over them
+// (nlcd-drape.js).
+export function landcoverCanvas(grid, features, { widthPx = 2048, nlcd = null } = {}) {
   const c = document.createElement('canvas');
   c.width = widthPx; c.height = Math.round(widthPx * grid.Hmm / grid.Wmm);
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: !!nlcd });
   g.fillStyle = LAND_BASE; g.fillRect(0, 0, c.width, c.height);
+  if (nlcd) paintNlcd(c, grid, nlcd.landcover, nlcd.bbox, LANDCOVER_COLOURS, LAND_BASE);
   const k = c.width / grid.Wmm;
   g.setTransform(k, 0, 0, -k, 0, c.height);
   const order = ['landuse:residential', 'landuse:farmland', 'landuse:meadow', 'landuse:grass'];

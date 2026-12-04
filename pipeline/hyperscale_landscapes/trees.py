@@ -104,26 +104,43 @@ def rules() -> dict:
             "max_symbols": MAX_SYMBOLS, "excluded": f"tops at the {CLIP_M:g} m clip (listed)"}
 
 
-def for_site(site_id: str, cache_dir=None, force: bool = False) -> dict:
-    """Tree tops for a curated site: National Grid x, y (m), h, crown_r, count,
-    plus the summary and the CHM's provenance. Cached next to the CHM."""
+def _site_bb_elements(site_id: str):
+    """A curated site's model bbox and the OSM elements in its bundle."""
     import gzip
+    import json
+    from .paths import data_dir
+    bb = json.loads((data_dir() / "sites" / f"{site_id}.geojson").read_text())["properties"]["model_bbox"]
+    elements = json.loads(gzip.decompress((data_dir() / "sites" / f"{site_id}.bundle.json.gz").read_bytes()))["osm"]["elements"]
+    return bb, elements
+
+
+def for_site(site_id: str, cache_dir=None, force: bool = False) -> dict:
+    """Tree tops for a curated site (see for_area)."""
+    bb, elements = _site_bb_elements(site_id)
+    return for_area(bb, elements, cache_dir, force)
+
+
+def for_area(bb: dict, elements: list, cache_dir=None, force: bool = False) -> dict:
+    """Tree tops for an area (model bbox, and the OSM elements of the web
+    query for it): x, y (m) in the region's working CRS ("crs"; the National
+    Grid in the UK), h, crown_r, count, plus the summary and the CHM's
+    provenance. Cached next to the CHM, keyed by the bbox."""
     import json
     from pathlib import Path
 
-    from .paths import data_dir
+    from . import regions
     from .providers import DEFAULT_CACHE, canopy
 
+    epsg = regions.crs_for(bb)
+    tag = "" if epsg == 27700 else f"{epsg}_"
     cache_dir = Path(cache_dir or DEFAULT_CACHE)
-    site = json.loads((data_dir() / "sites" / f"{site_id}.geojson").read_text())
-    bb = site["properties"]["model_bbox"]
-    key = cache_dir / "canopy" / (f"trees_v2_{canopy.CACHE_VERSION}_{bb['min_lat']:.5f}_{bb['max_lat']:.5f}_"
+    key = cache_dir / "canopy" / (f"trees_v2_{canopy.CACHE_VERSION}_{tag}{bb['min_lat']:.5f}_{bb['max_lat']:.5f}_"
                                   f"{bb['min_lon']:.5f}_{bb['max_lon']:.5f}.npz")
     if key.exists() and not force:
         z = np.load(key, allow_pickle=False)
-        return {**{k: z[k] for k in ("x", "y", "h", "crown_r", "count")}, **json.loads(str(z["info"]))}
-    bundle = json.loads(gzip.decompress((data_dir() / "sites" / f"{site_id}.bundle.json.gz").read_bytes()))
-    c = canopy.compute(bb, bundle["osm"]["elements"], cache_dir)
+        return {**{k: z[k] for k in ("x", "y", "h", "crown_r", "count")}, **json.loads(str(z["info"])),
+                "crs": f"EPSG:{epsg}"}
+    c = canopy.compute(bb, elements, cache_dir, epsg=epsg)
     t = detect_tops(c["chm"], canopy.RES_M)
     tr = c["transform"]
     to_xy = lambda row, col: (tr.c + (col + 0.5) * tr.a, tr.f + (row + 0.5) * tr.e)
@@ -144,7 +161,8 @@ def for_site(site_id: str, cache_dir=None, force: bool = False) -> dict:
                          "max": float(th["h"].max()) if len(th["h"]) else None}}
     np.savez_compressed(key, x=x, y=y, h=th["h"], crown_r=th["crown_r"], count=th["count"],
                         info=np.array(json.dumps(info)))
-    return {"x": x, "y": y, "h": th["h"], "crown_r": th["crown_r"], "count": th["count"], **info}
+    return {"x": x, "y": y, "h": th["h"], "crown_r": th["crown_r"], "count": th["count"], **info,
+            "crs": f"EPSG:{epsg}"}
 
 
 # ---------------------------------------------------------------------------
@@ -232,8 +250,9 @@ def _pick(weights: dict, u: float) -> str:
     return sorted(weights)[-1]
 
 
-def classify(x, y, h, woodland: dict, crs_transform=None) -> dict:
-    """Archetype and source per tree top (National Grid x, y in metres).
+def classify(x, y, h, woodland: dict, crs_transform=None, crs: str = "EPSG:27700") -> dict:
+    """Archetype and source per tree top (x, y in metres in ``crs``, the
+    National Grid by default).
 
     Returns {"archetype": uint8[], "source": uint8[], "drop": bool[] (felled),
     "warnings": [...], "unmapped_species": [...], "rules": {...}}.
@@ -252,7 +271,7 @@ def classify(x, y, h, woodland: dict, crs_transform=None) -> dict:
     warnings, unmapped = [], set()
 
     # 1. OSM individual trees within 3 m.
-    tr = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
+    tr = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
     osm = [(tr.transform(t["lon"], t["lat"]), osm_archetype(t["tags"])) for t in woodland.get("osm_trees", [])]
     osm = [(p, a) for p, a in osm if a]
     if osm and n:
@@ -321,16 +340,21 @@ def classify(x, y, h, woodland: dict, crs_transform=None) -> dict:
 
 def typed_for_site(site_id: str, cache_dir=None, force: bool = False) -> dict:
     """Stage-2 tops plus Stage-3 types for a curated site (felled tops removed)."""
-    import json
-    from .paths import data_dir
+    bb, elements = _site_bb_elements(site_id)
+    return typed_for_area(bb, elements, cache_dir, force)
+
+
+def typed_for_area(bb: dict, elements: list, cache_dir=None, force: bool = False) -> dict:
+    """Stage-2 tops plus Stage-3 types for an area (felled tops removed)."""
+    from . import regions
     from .providers import DEFAULT_CACHE, woodland as wl
 
-    t = for_site(site_id, cache_dir, force)
-    import gzip
-    bb = json.loads((data_dir() / "sites" / f"{site_id}.geojson").read_text())["properties"]["model_bbox"]
-    elements = json.loads(gzip.decompress((data_dir() / "sites" / f"{site_id}.bundle.json.gz").read_bytes()))["osm"]["elements"]
-    w = wl.fetch(bb, cache_dir or DEFAULT_CACHE, osm_elements=elements)
-    c = classify(t["x"], t["y"], t["h"], w)
+    t = for_area(bb, elements, cache_dir, force)
+    if regions.for_bbox(bb).woodland:
+        w = wl.fetch(bb, cache_dir or DEFAULT_CACHE, osm_elements=elements)
+    else:   # no woodland survey for this region yet: OSM trees, then the default
+        w = {"osm_trees": wl.osm_trees(elements or []), "fetched": None, "sources": {}}
+    c = classify(t["x"], t["y"], t["h"], w, crs=t["crs"])
     keep = ~c["drop"]
     out = {k: t[k][keep] for k in ("x", "y", "h", "crown_r", "count")}
     out.update(archetype=c["archetype"][keep], source=c["source"][keep])
@@ -339,5 +363,5 @@ def typed_for_site(site_id: str, cache_dir=None, force: bool = False) -> dict:
                      "woodland_fetched": w["fetched"], "sources": w["sources"],
                      "by_archetype": {a: int((out["archetype"] == i).sum()) for i, a in enumerate(ARCHETYPES)},
                      "by_source": {s: int((out["source"] == i).sum()) for i, s in enumerate(SOURCES)}}
-    out.update({k: t[k] for k in ("summary", "rules", "chm", "height_m")})
+    out.update({k: t[k] for k in ("summary", "rules", "chm", "height_m", "crs")})
     return out

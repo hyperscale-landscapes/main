@@ -35,12 +35,19 @@ gridded emissions clipped to the model plus one cell; MODELLED,
 providers/naei.py). The two are kept apart and never combined. Older
 bundles stay readable.
 
+Schema @7 (3 Dec 2026, US-NY brief Stage 4) adds ``region`` (absent means
+GB-SCT) and, for New York sites, ``landcover``, ``imagery``, ``indigenous``,
+``dev_only`` and ``not_baked``, with US sections under their own keys
+(``water.hydrography``; ``pollution.tri``, ``nei``, ``eia860``). Scottish
+bundles are not rebaked for it.
+
     python -m hyperscale_landscapes.bake auchtertool-cato
     python -m hyperscale_landscapes.bake --reuse auchtertool-cato     # keep the bundle's OSM and elevation
     python -m hyperscale_landscapes.bake --context auchtertool-cato   # add or refresh only the context section
     python -m hyperscale_landscapes.bake --context-power auchtertool-cato   # only context.power (cached OSM)
     python -m hyperscale_landscapes.bake --water auchtertool-cato     # add or refresh only the water section
     python -m hyperscale_landscapes.bake --pollution auchtertool-cato # add or refresh only the pollution section
+    python -m hyperscale_landscapes.bake --regulatory lysander       # New York: add or refresh only the DEC records
 """
 from __future__ import annotations
 
@@ -64,7 +71,7 @@ TERRARIUM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}
 ZOOM = 14
 MAX_BUNDLE_BYTES = 5_000_000
 LIDAR_RES_M = 4.0
-SCHEMA = "hyperscale-landscapes/site-bundle@6"
+SCHEMA = "hyperscale-landscapes/site-bundle@7"
 M_PER_DEG_LAT = 111_320.0          # as web/js/geo.js
 # One tree: x, y (uint16, from the bbox SW corner, in TREE_XY_UNIT), h (uint16 dm),
 # archetype (uint8), source (uint8), crown radius (uint8 dm, capped at 25.5 m).
@@ -107,40 +114,180 @@ def bake(site_id: str, reuse: bool = False) -> dict:
             bundle.pop(k, None)
         lidar = bundle["elevation"].get("lidar")
     else:
-        q = (data_dir() / "overpass" / "web.ql").read_text().replace(
-            "{{bbox}}", f"{bb['min_lat']},{bb['min_lon']},{bb['max_lat']},{bb['max_lon']}")
-        osm = overpass_query(q, timeout=240)
-        lidar = lidar_grid(bb)
-        elevation, elev_attr = {}, "elevation: Mapzen Terrain Tiles"
-        if lidar:
-            elevation["lidar"] = lidar
-            elev_attr = lidar["attribution"]
-        else:
-            tiles = {}
-            for z, x, y in tiles_for(bb):
-                req = urllib.request.Request(TERRARIUM.format(z=z, x=x, y=y), headers={"User-Agent": USER_AGENT})
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    tiles[f"{z}/{x}/{y}"] = base64.b64encode(r.read()).decode()
-            elevation.update({"zoom": ZOOM, "tiles": tiles})
-        bundle = {"schema": SCHEMA, "site": site_id,
-                  "query": "web-v2", "fetched": time.strftime("%Y-%m-%d"),
-                  "bbox": bb,   # the app ignores a bundle whose area differs from the site's
-                  "attribution": f"© OpenStreetMap contributors; {elev_attr}",
-                  "osm": osm, "elevation": elevation}
+        bundle = base_bundle(bb, site_id)
         _write(out, bundle)     # trees and structures read the site's OSM from the bundle on disk
+        lidar = bundle["elevation"].get("lidar")
     base_bytes = len(gzip.compress(json.dumps(bundle, separators=(",", ":")).encode(), 9))
-    bundle["props"] = props_section(site_id, site, bb, bundle["osm"]["elements"])
-    bundle["subsurface"] = subsurface_section(site, bb)
-    from .context import context_section
-    bundle["context"] = context_section(site, bundle)
-    bundle["water"] = water_section(site)
-    bundle["pollution"] = pollution_section(site)
+    add_sections(bundle, site, site_id)
     data = _write(out, bundle)
     _index(sites, site_id, out, bundle)
     return {"file": str(out), "bytes": len(data), "added_bytes": len(data) - base_bytes,
             "trees": bundle["props"]["trees"]["count"], "turbines": len(bundle["props"]["turbines"]),
             "supports": len(bundle["props"]["supports"]), "elevation": lidar["source"] if lidar else "terrarium",
             "elements": len(bundle["osm"].get("elements", []))}
+
+
+def base_bundle(bb: dict, site_id: str | None) -> dict:
+    """OSM (the shared web query) and elevation for a model bbox: the part of
+    a bundle the print model is built from."""
+    q = (data_dir() / "overpass" / "web.ql").read_text().replace(
+        "{{bbox}}", f"{bb['min_lat']},{bb['min_lon']},{bb['max_lat']},{bb['max_lon']}")
+    osm = overpass_query(q, timeout=240)
+    lidar = lidar_grid(bb)
+    elevation, elev_attr = {}, "elevation: Mapzen Terrain Tiles"
+    if lidar:
+        elevation["lidar"] = lidar
+        elev_attr = lidar["attribution"]
+    else:
+        tiles = {}
+        for z, x, y in tiles_for(bb):
+            req = urllib.request.Request(TERRARIUM.format(z=z, x=x, y=y), headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                tiles[f"{z}/{x}/{y}"] = base64.b64encode(r.read()).decode()
+        elevation.update({"zoom": ZOOM, "tiles": tiles})
+    return {"schema": SCHEMA, "site": site_id,
+            "query": "web-v2", "fetched": time.strftime("%Y-%m-%d"),
+            "bbox": bb,   # the app ignores a bundle whose area differs from the site's
+            "attribution": f"© OpenStreetMap contributors; {elev_attr}",
+            "osm": osm, "elevation": elevation}
+
+
+def region_of(site: dict, site_id: str | None):
+    """A curated site's own region (Scotland when the record has none); an
+    area that is not a curated site takes its region from its bbox."""
+    from . import regions
+    props = site["properties"]
+    if props.get("region") or site_id:
+        return regions.for_site(props)
+    return regions.for_bbox(props["model_bbox"])
+
+
+def add_sections(bundle: dict, site: dict, site_id: str | None) -> dict:
+    """The screen sections (@3–@6): props, subsurface, context, water and
+    pollution. `site` needs only properties.model_bbox (an area that is not a
+    curated site passes site_id None). A US site takes its own path (@7)."""
+    from .context import context_section
+    if region_of(site, site_id).code == "US-NY":
+        return add_us_sections(bundle, site, site_id)
+    bb = bundle["bbox"]
+    bundle["props"] = props_section(site_id, site, bb, bundle["osm"]["elements"])
+    bundle["subsurface"] = subsurface_section(site, bb)
+    bundle["context"] = context_section(site, bundle)
+    bundle["water"] = water_section(site)
+    bundle["pollution"] = pollution_section(site)
+    return bundle
+
+
+# ---------------------------------------------------------------- @7: New York
+
+# Coded in Stage 3 and verified by JC (3 Dec 2026), but not baked: tax parcels
+# are fetched by the parcel numbers an application names, and no site record
+# names any yet.
+UNVERIFIED_US = ("ny_parcels",)
+
+
+def add_us_sections(bundle: dict, site: dict, site_id: str | None) -> dict:
+    """The screen sections for a New York site (US-NY brief, Stage 4). Same
+    props and context as Scotland; US sources for the rest, each under its
+    own key so nothing is read as a Scottish layer:
+
+      * subsurface: SGMC bedrock on the walls (1:250,000), in the walls' unit
+        keys (LEX_D, RCS_D, layer); no boreholes or pits;
+      * water.hydrography: 3DHP / NHDPlus HR / WBD;
+      * pollution: tri (REPORTED), nei (INVENTORY), eia860 (REPORTED), apart;
+      * landcover: NLCD land cover and tree canopy (MODELLED);
+      * imagery.naip: the NAIP drape as a JPEG (screen only);
+      * indigenous: the public view of the site's Indigenous record (indigenous.public_view);
+      * regulatory: DEC remediation sites (with DEC's remediation site
+        boundaries) and DEC wells, orphaned wells and mines (REGULATORY),
+        apart from the pollution section.
+
+    FEMA flood zones are absent (unreachable from here; DATA_LICENCES.md), and
+    tax parcels are not baked (UNVERIFIED_US).
+    """
+    import base64 as b64
+    from . import indigenous
+    from .context import context_section
+    from .providers import eia860, naip, nei, nlcd, tri, usgs_hydro
+    bb, props = bundle["bbox"], site["properties"]
+    # A public US site (not dev_only) needs the release gate clear for it
+    from .release_gate import assert_public_ok
+    assert_public_ok(props)
+    # Water relations arrive without members (web.ql's "out tags"): give
+    # them their clipped outline (osm_relations.py), before anything reads them
+    from .osm_relations import fill_water_relations
+    bundle["osm"]["elements"], filled = fill_water_relations(bundle["osm"]["elements"], bb,
+                                                             lambda q: overpass_query(q, timeout=240))
+    if filled:
+        bundle["osm"]["water_relations_filled"] = filled
+    # Tier A refused; Tier B drops cultural features (indigenous.for_bake)
+    elements, n, public = indigenous.for_bake(props, site_id, bundle["osm"]["elements"])
+    if n:
+        bundle["osm"]["elements"], bundle["osm"]["dropped_cultural"] = elements, n
+    bundle["schema"] = SCHEMA
+    bundle["region"] = "US-NY"
+    bundle["dev_only"] = bool(props.get("dev_only"))
+    bundle["props"] = props_section(site_id, site, bb, bundle["osm"]["elements"])
+    bundle["subsurface"] = us_subsurface_section(bb)
+    bundle["context"] = context_section(site, bundle)
+    bundle["water"] = {"hydrography": usgs_hydro.fetch(bb)}
+    bundle["pollution"] = {"tri": tri.fetch(bb), "nei": nei.fetch(props), "eia860": eia860.fetch(bb)}
+    bundle["landcover"] = nlcd.fetch(bb)
+    img = naip.bake(bb)
+    with open(img.pop("path"), "rb") as f:
+        bundle["imagery"] = {"naip": {**img, "data": b64.b64encode(f.read()).decode()}}
+    bundle["indigenous"] = public
+    bundle["regulatory"] = regulatory_section(bb)
+    bundle["not_baked"] = {"flood": "FEMA NFHL unreachable from this network (held)",
+                           "not_yet_wired": list(UNVERIFIED_US)}
+    return bundle
+
+
+def regulatory_section(bb: dict) -> dict:
+    """New York State regulatory records round a model (REGULATORY; screen
+    only): DEC remediation sites and DEC Division of Mineral Resources wells
+    and mines."""
+    from .providers import dec_minerals, dec_remediation
+    return {"remediation": dec_remediation.fetch(bb), "minerals": dec_minerals.fetch(bb)}
+
+
+def bake_regulatory(site_id: str) -> dict:
+    """Add or refresh only a New York bundle's regulatory section. Every
+    other section is kept exactly as it is (so the print model cannot change)."""
+    from .release_gate import assert_public_ok
+    sites = data_dir() / "sites"
+    site = json.loads((sites / f"{site_id}.geojson").read_text())
+    if site["properties"].get("region") != "US-NY":
+        raise SystemExit(f"{site_id}: not a New York site")
+    assert_public_ok(site["properties"])
+    out = sites / f"{site_id}.bundle.json.gz"
+    before = out.read_bytes()
+    bundle = json.loads(gzip.decompress(before))
+    if bundle.get("bbox") != site["properties"]["model_bbox"]:
+        raise SystemExit(f"{site_id}: the bundle's area differs from the site's; rebake in full")
+    bundle["regulatory"] = r = regulatory_section(bundle["bbox"])
+    bundle["not_baked"] = {**bundle.get("not_baked", {}), "not_yet_wired": list(UNVERIFIED_US)}
+    data = _write(out, bundle)
+    return {"site": site_id, "bytes_before": len(before), "bytes_after": len(data),
+            "remediation": r["remediation"]["counts"], "minerals": r["minerals"]["counts"]}
+
+
+def us_subsurface_section(bb: dict) -> dict:
+    """SGMC bedrock along the walls, in the unit keys the walls already read."""
+    from .providers import geology_us
+    g = geology_us.fetch(bb)
+    units = [{"LEX": u["unit_link"], "LEX_D": u.get("unit_name") or u.get("map_sym"), "RCS_D": u.get("rocktype1"),
+              "TYPE_D": "bedrock", "MAX_PERIOD": u.get("unit_age"), "MAP_SYM": u.get("map_sym"),
+              "MAP_SRC": u.get("map_ref"), "layer": "bedrock"} for u in g["walls"]["units"]]
+    sides = {}
+    for s, d in g["walls"]["sides"].items():
+        n = len(d["m"])
+        sides[s] = {"m": d["m"], "bedrock": d["bedrock"], "superficial": [-1] * n, "artificial": [-1] * n,
+                    "mass_movement": [-1] * n, "shallow_coal": [0] * n}
+    return {"fetched": g["fetched"], "walls": {"step_m": g["walls"]["step_m"], "units": units, "sides": sides},
+            "boreholes": [], "pits": [], "nominal_thickness_m": None, "layers": g["layers"],
+            "not_included": g["not_included"], "scale": g["scale"], "caption": g["caption"],
+            "sources": g["sources"], "nonCommercial": False, "attribution": g["attribution"], "labels": g["labels"]}
 
 
 def bake_context(site_id: str) -> dict:
@@ -301,14 +448,17 @@ def decode_trees(t: dict) -> dict:
             "crown_r": [r[5] * t["crown_r_unit_m"] for r in rec]}
 
 
-def props_section(site_id: str, site: dict, bb: dict, elements: list) -> dict:
+def props_section(site_id: str | None, site: dict, bb: dict, elements: list) -> dict:
+    """Trees, turbines and power-line supports in the app frame. With no
+    site_id (an area that is not a curated site) the trees are found from the
+    bbox and the elements given."""
     from pyproj import Transformer
     from . import structures, trees
 
     to_xy, W, H = app_projection(bb)
     r1 = lambda v: round(v, 1)
-    t = trees.typed_for_site(site_id)
-    lon, lat = Transformer.from_crs("EPSG:27700", "EPSG:4326", always_xy=True).transform(t["x"], t["y"])
+    t = trees.typed_for_site(site_id) if site_id else trees.typed_for_area(bb, elements)
+    lon, lat = Transformer.from_crs(t.get("crs", "EPSG:27700"), "EPSG:4326", always_xy=True).transform(t["x"], t["y"])
     xs, ys, keep = [], [], []
     for i, (a, b) in enumerate(zip(lon, lat)):
         px, py = to_xy(a, b)
@@ -379,7 +529,7 @@ def lidar_grid(bb: dict) -> dict | None:
     is unavailable for this area."""
     box = BBox(bb["min_lat"], bb["max_lat"], bb["min_lon"], bb["max_lon"])
     try:
-        r = elev_provider.fetch(box, DEFAULT_CACHE, prefer="lidar")
+        r = elev_provider.fetch(box, DEFAULT_CACHE, prefer="survey")     # Scottish LiDAR, or 3DEP S1M in the US
     except Exception as e:     # noqa: BLE001 - any failure means "use Terrarium"
         print(f"  LiDAR unavailable ({e}); bundling Terrarium tiles", file=sys.stderr)
         return None
@@ -401,10 +551,15 @@ def lidar_grid(bb: dict) -> dict | None:
 
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if "-h" in args or "--help" in args:
+        print(__doc__)
+        raise SystemExit(0)
     reuse, context_only, power_only = "--reuse" in args, "--context" in args, "--context-power" in args
     for sid in [a for a in args if not a.startswith("--")] or ["auchtertool-cato"]:
         if "--water" in args:
             print(json.dumps(bake_water(sid)), flush=True)
+        elif "--regulatory" in args:
+            print(json.dumps(bake_regulatory(sid)), flush=True)
         elif "--pollution" in args:
             print(json.dumps(bake_pollution(sid)), flush=True)
         elif power_only:

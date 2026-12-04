@@ -84,14 +84,14 @@ def _rings(el) -> list[list[tuple[float, float]]]:
     return []
 
 
-def _mask(elements, pick, transform, shape, buffer_m=0.0):
+def _mask(elements, pick, transform, shape, buffer_m=0.0, crs="EPSG:27700"):
     """Rasterise OSM features. pick(tags) -> False to skip, or a buffer in m
     (True means `buffer_m`). Areas are filled; lines and points are buffered."""
     from pyproj import Transformer
     from rasterio.features import rasterize
     from shapely.geometry import LineString, Point, Polygon
 
-    tr = Transformer.from_crs("EPSG:4326", "EPSG:27700", always_xy=True)
+    tr = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
     shapes = []
     for el in elements:
         b = pick(el.get("tags", {}))
@@ -119,7 +119,7 @@ def _mask(elements, pick, transform, shape, buffer_m=0.0):
     return rasterize(((s, 1) for s in shapes), out_shape=shape, transform=transform, dtype="uint8").astype(bool)
 
 
-def _copernicus_sea(box: BBox, cache_dir, transform, shape) -> np.ndarray:
+def _copernicus_sea(box: BBox, cache_dir, transform, shape, crs="EPSG:27700") -> np.ndarray:
     """True where Copernicus GLO-30 is at or below sea level (it sets the sea to 0 m)."""
     from rasterio.transform import from_origin
     from rasterio.warp import Resampling, reproject
@@ -134,7 +134,7 @@ def _copernicus_sea(box: BBox, cache_dir, transform, shape) -> np.ndarray:
     src_t = from_origin(ext["west"], ext["north"], (ext["east"] - ext["west"]) / w, (ext["north"] - ext["south"]) / h)
     out = np.full(shape, np.nan, dtype=np.float32)
     reproject(source=cop, destination=out, src_transform=src_t, src_crs="EPSG:4326", dst_transform=transform,
-              dst_crs="EPSG:27700", resampling=Resampling.nearest, dst_nodata=np.nan)
+              dst_crs=crs, resampling=Resampling.nearest, dst_nodata=np.nan)
     return np.isfinite(out) & (out <= 0.5)
 
 
@@ -194,8 +194,8 @@ def _quadkey(x, y, z):
     return "".join(str((1 if x & (1 << (i - 1)) else 0) + (2 if y & (1 << (i - 1)) else 0)) for i in range(z, 0, -1))
 
 
-def _meta_chm(bb: BBox, transform, shape):
-    """Meta/WRI canopy height (m) on the National Grid output grid; NaN outside coverage."""
+def _meta_chm(bb: BBox, transform, shape, crs="EPSG:27700"):
+    """Meta/WRI canopy height (m) on the output grid (in the working CRS); NaN outside coverage."""
     import rasterio
     from rasterio.warp import Resampling, reproject, transform_bounds
     from rasterio.windows import from_bounds
@@ -218,7 +218,7 @@ def _meta_chm(bb: BBox, transform, shape):
                     data = src.read(1, window=win, boundless=True, fill_value=255).astype(np.float32)
                     data[data == 255] = np.nan
                     reproject(source=data, destination=out, src_transform=src.window_transform(win), src_crs=src.crs,
-                              dst_transform=transform, dst_crs="EPSG:27700", src_nodata=np.nan, dst_nodata=np.nan,
+                              dst_transform=transform, dst_crs=crs, src_nodata=np.nan, dst_nodata=np.nan,
                               init_dest_nodata=False, resampling=Resampling.bilinear)
         except Exception as e:
             log.warning("Meta/WRI canopy tile %s unreadable (%s)", qk, e)
@@ -240,19 +240,37 @@ def _meta_chm(bb: BBox, transform, shape):
 # The canopy height model
 # ---------------------------------------------------------------------------
 
-def compute(bb: dict, osm_elements: list, cache_dir: Path = DEFAULT_CACHE, force: bool = False) -> dict:
-    """CHM over a site bbox ({min_lat, max_lat, min_lon, max_lon}).
+def _bounds(box: BBox, epsg: int) -> tuple:
+    """Bounds in the working CRS covering the bbox, from all four corners."""
+    from pyproj import Transformer
+    from .elevation import _bbox_osgb_bounds
+    if epsg == 27700:
+        return _bbox_osgb_bounds(box, pad_m=0.0)
+    tr = Transformer.from_crs(4326, epsg, always_xy=True)
+    xs, ys = tr.transform([box.min_lon, box.min_lon, box.max_lon, box.max_lon],
+                          [box.min_lat, box.max_lat, box.min_lat, box.max_lat])
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def compute(bb: dict, osm_elements: list, cache_dir: Path = DEFAULT_CACHE, force: bool = False,
+            epsg: int | None = None) -> dict:
+    """CHM over a site bbox ({min_lat, max_lat, min_lon, max_lon}), on a grid
+    in the region's working CRS (EPSG:27700 in the UK, as before regions).
 
     Returns {"chm": float32 m (0 = not tree / masked), "transform", "crs",
     "valid": bool (land with a height from some source), "meta": {...}}.
     """
     from rasterio.transform import from_origin
-    from .elevation import _bbox_osgb_bounds
+    from .. import regions
 
     box = BBox(bb["min_lat"], bb["max_lat"], bb["min_lon"], bb["max_lon"])
+    epsg = epsg or regions.crs_for(box)
+    crs = f"EPSG:{epsg}"
+    use_srsp = regions.for_bbox(box).canopy_lidar == "srsp" and epsg == 27700
     cache = Path(cache_dir) / "canopy"
     cache.mkdir(parents=True, exist_ok=True)
-    key = f"chm_{CACHE_VERSION}_{box.min_lat:.5f}_{box.max_lat:.5f}_{box.min_lon:.5f}_{box.max_lon:.5f}.npz"
+    tag = "" if epsg == 27700 else f"{epsg}_"
+    key = f"chm_{CACHE_VERSION}_{tag}{box.min_lat:.5f}_{box.max_lat:.5f}_{box.min_lon:.5f}_{box.max_lon:.5f}.npz"
     if (cache / key).exists() and not force:
         z = np.load(cache / key, allow_pickle=False)
         meta = json.loads(str(z["meta"]))
@@ -260,14 +278,14 @@ def compute(bb: dict, osm_elements: list, cache_dir: Path = DEFAULT_CACHE, force
         chm = z["chm_dm"].astype(np.float32) / 10
         valid = z["valid"]
         if osm_elements:      # structure masks are cheap: apply the current rules to the cached grid
-            s = _mask(osm_elements, _structure_buffer, transform, chm.shape)
+            s = _mask(osm_elements, _structure_buffer, transform, chm.shape, crs=crs)
             chm[s] = 0; valid = valid & ~s
             meta["canopy_over_5m_ha"] = round(float((chm > 5).sum()) * RES_M ** 2 / 1e4, 2)
             meta["rules"]["power_line_buffer_m"] = {"by_kV_from": LINE_BUFFER_BY_KV, **LINE_BUFFER_M}
             meta["rules"]["support_buffer_m"] = SUPPORT_BUFFER_M
-        return {"chm": chm, "valid": valid, "meta": meta, "transform": transform, "crs": "EPSG:27700"}
+        return {"chm": chm, "valid": valid, "meta": meta, "transform": transform, "crs": crs}
 
-    e0, n0, e1, n1 = _bbox_osgb_bounds(box, pad_m=0.0)
+    e0, n0, e1, n1 = _bounds(box, epsg)
     cols, rows = int(math.ceil((e1 - e0) / RES_M)), int(math.ceil((n1 - n0) / RES_M))
     transform = from_origin(e0, n1, RES_M, RES_M)
     shape = (rows, cols)
@@ -275,6 +293,8 @@ def compute(bb: dict, osm_elements: list, cache_dir: Path = DEFAULT_CACHE, force
     dtm = dsm = None
     dtm_used = dsm_used = []
     try:
+        if not use_srsp:
+            raise RuntimeError("no LiDAR surface provider for this region yet")
         dtm, _, dtm_used, dtm_src = lidar.read_surface((e0, n0, e1, n1), cache_dir, RES_M, kind="dtm", force=force)
         dsm, _, dsm_used, dsm_src = lidar.read_surface((e0, n0, e1, n1), cache_dir, RES_M, kind="dsm",
                                                       force=force, match=dtm_src)
@@ -290,15 +310,15 @@ def compute(bb: dict, osm_elements: list, cache_dir: Path = DEFAULT_CACHE, force
         mismatch = lidar_px & (dsm_src != dtm_src)
 
     # Masks: buildings (buffered), water, sea.
-    buildings = _mask(osm_elements, lambda t: "building" in t, transform, shape, BUILDING_BUFFER_M)
+    buildings = _mask(osm_elements, lambda t: "building" in t, transform, shape, BUILDING_BUFFER_M, crs=crs)
     water = _mask(osm_elements, lambda t: any((k, t.get(k)) in WATER_TAGS for k in t) or "water" in t,
-                  transform, shape)
+                  transform, shape, crs=crs)
     sea = np.zeros(shape, bool) if dtm is None else (np.isfinite(dtm) & (dtm <= SEA_LEVEL_M))
     # Where the LiDAR has no terrain (often open sea), use Copernicus 30 m.
     no_dtm = np.ones(shape, bool) if dtm is None else ~np.isfinite(dtm)
     if no_dtm.any():
-        sea |= no_dtm & _copernicus_sea(box, cache_dir, transform, shape)
-    structures = _mask(osm_elements, _structure_buffer, transform, shape)
+        sea |= no_dtm & _copernicus_sea(box, cache_dir, transform, shape, crs=crs)
+    structures = _mask(osm_elements, _structure_buffer, transform, shape, crs=crs)
     masked = buildings | water | sea | structures
 
     fallback_px = np.zeros(shape, bool)
@@ -306,7 +326,7 @@ def compute(bb: dict, osm_elements: list, cache_dir: Path = DEFAULT_CACHE, force
     need = ~lidar_px & ~masked
     if need.any():
         try:
-            fb, meta_dates = _meta_chm(box, transform, shape)
+            fb, meta_dates = _meta_chm(box, transform, shape, crs=crs)
             fallback_px = need & np.isfinite(fb)
             chm[fallback_px] = fb[fallback_px]
         except Exception as e:          # no fallback reachable: leave the gap, and say so
@@ -341,12 +361,12 @@ def compute(bb: dict, osm_elements: list, cache_dir: Path = DEFAULT_CACHE, force
                   "sea_dtm_at_or_below_m": SEA_LEVEL_M, "sea_where_no_lidar": "Copernicus GLO-30 at or below 0.5 m",
                   "resolution_m": RES_M,
                   "smooth_surface": f"RMS departure < {SMOOTH_M} m over 5 m, regions >= {SMOOTH_MIN_M2} m2, grown {SMOOTH_GROW_M} m"},
-        "sources": {"lidar": "Scottish Public Sector LiDAR DSM and DTM (OGL v3)",
+        "sources": {"lidar": "Scottish Public Sector LiDAR DSM and DTM (OGL v3)" if use_srsp else None,
                     "fallback": META_CITATION if fallback_px.any() else None},
     }
     np.savez_compressed(cache / key, chm_dm=np.round(chm * 10).astype(np.uint16), valid=valid,
                         meta=np.array(json.dumps(meta)))
-    return {"chm": chm, "valid": valid, "meta": meta, "transform": transform, "crs": "EPSG:27700"}
+    return {"chm": chm, "valid": valid, "meta": meta, "transform": transform, "crs": crs}
 
 
 def site_report(site_id: str, cache_dir: Path = DEFAULT_CACHE, force: bool = False) -> dict:

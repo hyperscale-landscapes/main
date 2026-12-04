@@ -1,16 +1,19 @@
 // App controller: pick -> size and style -> preview -> download.
 import { loadStrings, t } from './i18n.js';
+import { americanise } from './spelling.js';
 import { setGeologyText, GEOLOGY_TEXT_KEYS } from './export/walls.js';
 import { CELL_MM, LIMITS, MAX_COLS } from './config.js';
 import { allCoords, bboxOfCoords, bboxSizeKm, polygonsOf } from './geo.js';
 import { createPicker } from './picker.js';
+import { scotWater as bundleWater, scotPollution as bundlePollution, usRecords } from './data/sections.js';
+import { REGIONS, DEFAULT_REGION, region as regionInfo, regionOf, formatDate, formatArea } from './region.js';
 import { listSites, loadSite } from './data/sites.js';
 import { fetchOSM, parseOSM } from './data/overpass.js';
 import { loadElevation, ATTRIBUTION as ELEV_ATTRIBUTION } from './data/elevation.js';
 import { readBoundary } from './data/upload.js';
 import { buildModel, printObjects, pauseHeights, concat, nudgeDuplicates } from './geom/model.js';
 import { planDatacentre, datacentrePrintMesh } from './geom/datacentre-plan.js';
-import { captionLine as dcCaptionLine, datacentreAvailable } from './scene/datacentre-math.js';
+import { captionLine as dcCaptionLine, datacentreAvailable, redLineSource } from './scene/datacentre-math.js';
 import { heightSampler } from './scene/props-math.js';
 import { createScene, landcoverCanvas, layerSwatch, DEFAULT_LOOK } from './scene/scene.js';
 import { mountExtras, mountScaleRow, groupLayers, EXTRAS_KEYS, whyButton, whyBox, wireWhy, contextViewValue } from './scene/extras.js';
@@ -19,6 +22,8 @@ import { supplyCaption } from './scene/water-supply-math.js';
 import { surfaceCaption } from './scene/surface-water-math.js';
 import { spriCaption, ALL as SPRI_ALL } from './scene/pollution-pins-math.js';
 import { emissionsCaption } from './scene/emissions-drape-math.js';
+import { hasNlcd } from './scene/nlcd-drape.js';
+import { recordLayers, recordsAttribution, recordsCaption } from './scene/record-pins-math.js';
 // The water layers shown, for the URL ('supply', 'runoff', 'supply,runoff' or '').
 const waterView = () => [scene.supplyOn && 'supply', scene.runoffOn && 'runoff'].filter(Boolean).join(',');
 // The NAEI drape shown, for the URL (urlstate.naeiParam).
@@ -30,12 +35,13 @@ const spriView = () => {
   if (!sel) return { on: true };
   return { on: true, year: sel.year === sec?.latest_year ? undefined : sel.year, medium: sel.medium, pollutant: sel.pollutant, labels: scene.spriLabelsOn };
 };import { contourCanvas } from './scene/contours.js';
-import { SURFACES, imageryCanvas } from './data/imagery.js';
+import { SURFACES, imageryCanvas, bundleImageryCanvas, isPhoto } from './data/imagery.js';
 import { mountStudio, geologyNote, lookNote } from './scene/studio.js';
 import { PALETTES, EVIDENCE } from './scene/palettes.js';
 import { buildViewer } from './export/viewer.js';
 import { waterGeoJSON, waterManifest } from './export/water.js';
 import { pollutionCSV, pollutionManifest } from './export/pollution.js';
+import { recordsCSV, recordsGeoJSON, recordsManifest } from './export/records.js';
 import { computeSection, sectionSVG, svgToPNG } from './export/section.js';
 import { fontFaceCSS } from './fonts.js';
 import { captionLines, altText as draftAlt } from './scene/caption.js';
@@ -66,6 +72,7 @@ const writeUrl = urlWriter(() => {
 });
 
 await loadStrings();
+await americanise();   // US English pages (New York): American spelling
 setGeologyText(Object.fromEntries(GEOLOGY_TEXT_KEYS.map(k => [k, t(k)])));   // the geology legend's closing note
 state.layers = Object.fromEntries((await (await fetch('data/layers.json')).json()).layers.map(l => [l.id, l]));
 // Class breaks for the NAEI drape across all curated sites (ASSUMED); the drape falls back to this site's own cells without them.
@@ -85,6 +92,8 @@ const picker = createPicker($('map'), {
 
 function setBBox(b, { name = '', site = null, bundle = null } = {}) {
   state.bbox = b; state.name = name; state.site = site; state.bundle = bundle;
+  state.region = regionOf({ site, bundle, bbox: b });   // units, dates and credits follow the area
+  scene?.setUnits(regionInfo(state.region).units);
   state.boundary = null;                    // a new area has no red line until one is supplied
   state.massing = site?.properties?.massing || null;   // a curated site's planning record (proposed data centre)
   const { w, h } = bboxSizeKm(b);
@@ -94,6 +103,7 @@ function setBBox(b, { name = '', site = null, bundle = null } = {}) {
     : t('pick.area', { w: w.toFixed(2), h: h.toFixed(2) }) + (Math.max(w, h) > LIMITS.warnSideKm ? ` ${t('pick.large')}` : '');
   area.classList.toggle('error', tooLarge);
   $('build').disabled = tooLarge;
+  $('build-hint').hidden = true;            // "Choose a site or an area first" no longer applies
   const f = $('coords').elements;
   f.minLat.value = b.minLat.toFixed(5); f.maxLat.value = b.maxLat.toFixed(5);
   f.minLon.value = b.minLon.toFixed(5); f.maxLon.value = b.maxLon.toFixed(5);
@@ -117,6 +127,9 @@ const boundaryLegend = () => {
   const dc = dcCaption();
   return [red, dc && `Solid line: documented in the planning record; dashed line: indicative. ${dc}`].filter(Boolean).join(' ') || null;
 };
+// The water and pollution sections the app draws (data/sections.js).
+const scotWater = () => bundleWater(state.bundle);
+const scotPollution = () => bundlePollution(state.bundle);
 // The water layers' caption lines, while they are shown (generated from the bundle).
 const waterLegend = () => {
   const w = state.bundle?.water;
@@ -137,38 +150,82 @@ function naeiStart() {
 }
 // The pollution layers' caption lines, while shown (generated from the bundle; kept apart).
 const pollutionLegend = () => [spriCaption(state.bundle?.pollution?.spri, scene?.spriSelection, !!scene?.spriOn),
+  state.records?.length && scene ? recordsCaption(state.records, scene.recordsShown) : null,
   emissionsCaption(state.bundle?.pollution?.naei, scene?.emissions?.code, !!scene?.emisOn, { mode: scene?.emissions?.mode, classes: (scene?.emissions?.breaks.length ?? 4) + 1 })].filter(Boolean).join(' ') || null;
 // The proposed data centre's caption line, while it is shown.
 const dcCaption = ({ inPrint = state.dcPrint } = {}) => (state.dcOn && state.dcPlan && state.massing
-  ? dcCaptionLine(state.massing, state.dcPlan, { zExag: state.model?.opts.zExag, inPrint: inPrint && state.dcPlan.items.length > 0 }) : null);
+  ? dcCaptionLine(state.massing, state.dcPlan, { zExag: state.model?.opts.zExag, inPrint: inPrint && state.dcPlan.items.length > 0, region: state.region }) : null);
 // Rings in print mm, as flat [x0, y0, …] arrays.
 const boundaryRings = (polygons, grid) => polygons.flatMap(rings => rings.map(r => r.flatMap(([lon, lat]) => grid.mm(lon, lat).map(v => +v.toFixed(2)))));
 
 // Curated sites: one dropdown, grouped by council, and a short fact panel.
-const SITES = await listSites();
+// The page's region (<html data-region>): each region has its own page.
+const PAGE_REGION = document.documentElement.dataset.region || null;
+const SITES = await listSites(undefined, PAGE_REGION);
 const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 {
+  // Grouped by council; with more than one region listed (New York sites
+  // appear with ?dev=1), by region first: "Scotland: Fife", "New York: Albany".
   const sel = $('site-select'), groups = {};
-  for (const s of SITES) (groups[s.local_authority || 'Other'] ||= []).push(s);
+  const regionsListed = [...new Set(SITES.map(s => s.region || DEFAULT_REGION))];
+  const many = regionsListed.length > 1;
+  const order = Object.keys(REGIONS);
+  const sorted = many ? [...SITES].sort((a, b) => order.indexOf(a.region || DEFAULT_REGION) - order.indexOf(b.region || DEFAULT_REGION)) : SITES;
+  for (const s of sorted) {
+    const la = s.local_authority || 'Other';
+    (groups[many ? `${regionInfo(s.region).group}: ${la}` : la] ||= []).push(s);
+  }
   for (const [la, list] of Object.entries(groups)) {
     const og = document.createElement('optgroup'); og.label = la;
     for (const s of list) og.append(new Option(s.status ? `${s.name} (${s.status})` : s.name, s.id));
     sel.append(og);
   }
   sel.onchange = () => { const s = SITES.find(x => x.id === sel.value); if (s) chooseSite(s); };
+  // The place search and the map's start view follow a region; offered only
+  // when more than one region is listed.
+  const rs = $('region-select');
+  state.searchRegion = PAGE_REGION || DEFAULT_REGION;
+  if (PAGE_REGION && PAGE_REGION !== DEFAULT_REGION) picker.startAt(PAGE_REGION);
+  // New York sites are dev_only until the release gate passes: say so rather than show an empty list.
+  if (!SITES.length) {
+    sel.disabled = true; sel.options[0].textContent = 'No sites listed yet';
+    sel.closest('fieldset')?.querySelectorAll('p.hint').forEach(h => { h.hidden = true; });   // the list's own notes describe sites not shown
+    const p = document.createElement('p'); p.className = 'hint';
+    p.textContent = t('pick.sites.soon');
+    sel.after(p);
+  }
+  if (many) {   // the legend names Scotland; with New York listed too (dev), name both
+    const lg = document.querySelector('legend[data-i18n="pick.sites"]');
+    if (lg) { lg.removeAttribute('data-i18n'); lg.textContent = `Hyperscale data centre sites: ${regionsListed.map(r => regionInfo(r).group).join(' and ')}`; }
+  }
+  if (many && rs) {
+    for (const r of regionsListed) rs.append(new Option(regionInfo(r).group, r));
+    rs.closest('.row').hidden = false;
+    rs.onchange = () => { state.searchRegion = rs.value; picker.startAt(rs.value); };
+  }
+}
+
+// A site's stated area: hectares (Scotland), or as the record stated it with
+// hectares in brackets (New York: "76 acres (30.8 ha)").
+function siteArea(p) {
+  const conv = p.unit_conversions?.stated_site_area_ha?.match(/^converted from (.+)$/);
+  if (p.region !== 'US-NY') return `${p.stated_site_area_ha} ha`;
+  return conv ? `${esc(conv[1])} (${p.stated_site_area_ha} ha)` : formatArea(p.stated_site_area_ha, p.region);
 }
 
 async function chooseSite(entry) {
   $('site-select').value = entry.id;
+  document.querySelector('.own-area')?.removeAttribute('open');   // a listed site: fold away the other ways to choose
   const { site, bundle } = await loadSite(entry);
   const p = site.properties, bb = p.model_bbox;
+  if ($('region-select') && p.region) { $('region-select').value = p.region; state.searchRegion = p.region; }
   picker.showBBox({ minLat: bb.min_lat, maxLat: bb.max_lat, minLon: bb.min_lon, maxLon: bb.max_lon });
   setBBox(state.bbox, { name: p.name, site, bundle });
   // A sourced boundary: the site record's own geometry, else the council's
   // application boundary from the planning record (massing.red_line).
   const rl = p.massing?.red_line;
   if (site.geometry) setBoundary(site, { site: (p.sources || [])[0]?.title || 'the site record' });
-  else if (rl?.geometry) setBoundary(rl.geometry, { site: `${p.local_authority} Council's public-access map, application ${rl.ref} (retrieved ${rl.retrieved}); contains OS data © Crown copyright and database right 2026` });
+  else if (rl?.geometry) setBoundary(rl.geometry, { site: redLineSource(rl, p) });
   if (p.location) picker.showPin(p.location, p.name);
   const row = (k, v) => v == null || v === '' ? '' : `<dt>${k}</dt><dd>${v}</dd>`;
   const by = p.reported_by ? ` (reported by ${esc(p.reported_by)})` : '';
@@ -178,17 +235,28 @@ async function chooseSite(entry) {
     ${row('Developer', p.developer ? esc(p.developer) + by : null)}
     ${row('Capacity', p.stated_capacity_mw != null ? `${p.stated_capacity_mw} MW${by}` : null)}
     ${row('Grid connection', p.grid_connection_mw != null ? `${p.grid_connection_mw} MW${by}` : null)}
-    ${row('Site area', p.stated_site_area_ha != null ? `${p.stated_site_area_ha} ha${by}` : null)}
+    ${row('Site area', p.stated_site_area_ha != null ? `${siteArea(p)}${by}` : null)}
     ${row('Planning stage', p.status ? esc(p.status) : 'not stated')}
-    ${row('Council', esc(p.local_authority))}
-  </dl><p>${esc(p.notes)}</p><p class="hint">${esc(p.verification || '')} The marker shows the reported location. Model area: ${esc(p.model_bbox_note || 'a box around the site')}</p><p>${links}</p>`;
+    ${row(p.region === 'US-NY' ? 'Municipality' : 'Council', esc(p.local_authority))}
+  </dl><p>${esc(p.notes)}</p><p class="hint">${esc(p.verification || '')} The marker shows the reported location. Model area: ${esc(p.model_bbox_note || 'a box around the site')}</p><p>${links}</p>${landNoteHtml(bundle)}`;
+}
+
+// The site note on Indigenous land (New York; indigenous.public_view): JC's
+// text, short version first, the full note behind a disclosure.
+function siteNote(bundle = state.bundle) { return bundle?.indigenous?.site_note || null; }
+function landNoteHtml(bundle) {
+  const n = siteNote(bundle);
+  if (!n) return '';
+  const paras = n.text.split(/\n\n+/).map(x => `<p>${esc(x)}</p>`).join('');
+  return `<div class="land-note" data-verbatim><p>${esc(n.short || '')}</p><details><summary>Read the full site note</summary>${paras}`
+    + `<p class="hint">Site note by ${esc(n.by === 'JC' ? 'Jamie Cross' : n.by)}, ${esc(n.date)}.</p></details></div>`;
 }
 
 $('search').onsubmit = async e => {
   e.preventDefault();
   const ul = $('results'); ul.textContent = '';
   try {
-    for (const r of await picker.search($('q').value)) {
+    for (const r of await picker.search($('q').value, state.searchRegion)) {
       const li = document.createElement('li'), b = document.createElement('button');
       b.type = 'button'; b.textContent = r.name;
       b.onclick = () => { picker.goTo(r.lat, r.lon); state.name = r.name.split(',')[0]; };
@@ -243,8 +311,9 @@ $('options').onsubmit = async e => {
       [state.name || 'Terrain model', 6.0],
       [t('caption.exag', { x: opts.zExag }), 3.6],
       [`${elev.short}; ${OSM_ATTR}`, 3.6],
-      [`Made ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} with Hyperscale Landscapes`, 3.6],
+      [`Made ${formatDate(new Date(), state.region, 'engraving')} with Hyperscale Landscapes`, 3.6],
     ];
+    if (state.region !== DEFAULT_REGION) opts.region = state.region;   // the print's scale bar units
     const model = buildModel({ bbox: state.bbox, elev, osm, opts });
     if (state.boundary) model.vectors.boundary = boundaryRings(state.boundary.polygons, model.grid);   // screen only
     state.model = { model, osm, opts, sources, elev, form: Object.fromEntries(new FormData(e.target)) };
@@ -271,8 +340,9 @@ function showPreview() {
   $('preview').hidden = false; $('export').hidden = false;
   if (!scene) {
     scene = createScene($('view'));
+    scene.setUnits(regionInfo(state.region).units);
     studio = mountStudio($('studio'), scene, {
-      caption: () => captionLines({ name: state.name, exaggeration: exaggerationText(), sources: sourcesText(), legend: boundaryLegend(), water: waterLegend(), pollution: pollutionLegend() }),
+      caption: () => captionLines({ name: state.name, exaggeration: exaggerationText(), sources: sourcesText(), legend: boundaryLegend(), water: waterLegend(), pollution: pollutionLegend(), land: siteNote()?.short }),
       filename: () => `${slug()}-${new Date().toISOString().slice(0, 10)}`,
       printColours: printColourMap, fontCSS: fontFaceCSS, layerList: () => $('layer-list'),
       alt: () => draftAlt({ name: state.name, report: state.model.model.report, exaggeration: exaggerationText(), surface: SURFACES[state.surface].label.toLowerCase() }),
@@ -300,10 +370,12 @@ function showPreview() {
   }
   // Every new model starts on the land-cover surface in the Guthrie look.
   state.surface = 'landcover'; $('surface').value = 'landcover'; $('surface-note').textContent = '';
+  // Surfaces baked into a bundle (NAIP) are offered only when this one has them.
+  for (const o of $('surface').options) if (SURFACES[o.value]?.fromBundle) o.hidden = o.disabled = !state.bundle?.imagery?.[SURFACES[o.value].fromBundle];
   studio.setLook(DEFAULT_LOOK);
   const colours = Object.fromEntries(Object.values(state.layers).map(l => [l.id, l.colour_screen]));
   colours.railDisused = state.layers.rail.colour_screen_disused;
-  state.drape = landcoverCanvas(model.grid, osm.features);
+  state.drape = landcoverCanvas(model.grid, osm.features, { nlcd: nlcdGround() });
   scene.setModel({ layers: model.layers, colours, grid: model.grid, landcover: state.drape, drapeKind: 'landcover', vectors: model.vectors, screen: model.screen, seed: siteSeed(),
     heights: model.heights, relief: reliefOf(model, opts), waterFill: model.waterFill });
   const ul = $('layer-list'); ul.textContent = '';
@@ -323,12 +395,13 @@ function showPreview() {
     context: state.bundle?.context || null, bbox: state.bundle?.bbox || null, relief: reliefOf(model, opts),
     contextSlot: $('context-slot'), contextView: pendingView?.ctx ?? state.ctxView, onContextView: v => { state.ctxView = v; writeUrl(); },
     labels: pendingView?.labels ?? scene.labelsOn, onLabels: () => writeUrl(),
-    water: state.bundle?.water || null, waterLayers: state.layers.water?.sublayers || null,
+    water: scotWater(), waterLayers: state.layers.water?.sublayers || null,
     supplyOn: (pendingView?.water ?? waterView()).split(',').includes('supply'),
     runoffOn: (pendingView?.water ?? waterView()).split(',').includes('runoff'), runoffOpacity: scene.runoffOpacity, onWater: () => writeUrl(),
-    pollution: state.bundle?.pollution || null, pollutionLayers: state.layers.pollution?.sublayers || null,
+    pollution: scotPollution(), pollutionLayers: state.layers.pollution?.sublayers || null,
     ...spriStart(), ...naeiStart(), naeiBreaks: state.naeiBreaks, onPollution: () => writeUrl(),
-    legendSlot: $('pollution-legend-slot'), onLegend: on => { $('pollution-legend').hidden = !on; showLegends(); } });
+    legendSlot: $('pollution-legend-slot'), onLegend: on => { $('pollution-legend').hidden = !on; showLegends(); },
+    records: state.records = recordLayers(state.bundle), bundle: state.bundle, recordsOn: [...(scene.recordsShown || [])], onRecords: () => refreshCaption() });
   state.ctxView = contextViewValue();
   mountScaleRow(ul, scene, { text: t, after: $('style-slot').querySelector('[name=mist]')?.closest('label') });
   showWaterDownloads();
@@ -430,10 +503,11 @@ function exaggerationText() {
   return k === 1 ? t('caption.exag', { x: r(z) }) : `Height exaggerated ×${r(z * k)}; buildings ×${r(k)}`;
 }
 function sourcesText(withWater = true) {
-  const sat = SURFACES[state.surface]?.attribution, w = state.bundle?.water;
+  const sat = surfaceAttribution(), w = state.bundle?.water;
   // screen only (print files use their own fixed sources): the water layers, while shown
   // (the offline viewer adds these itself, as its layers are switched)
-  const water = withWater ? [scene?.supplyOn && w?.supply_catchments?.attribution, scene?.runoffOn && w?.surface_water?.attribution, scene?.spriOn && state.bundle?.pollution?.spri?.attribution, scene?.emisOn && state.bundle?.pollution?.naei?.attribution] : [];
+  const water = withWater ? [scene?.supplyOn && w?.supply_catchments?.attribution, scene?.runoffOn && w?.surface_water?.attribution, scene?.spriOn && state.bundle?.pollution?.spri?.attribution, scene?.emisOn && state.bundle?.pollution?.naei?.attribution,
+    ...(state.records?.length && scene ? recordsAttribution(state.records, scene.recordsShown) : [])] : [];
   return [elevAttr(), `Map data ${OSM_ATTR}`, sat, ...water].filter(Boolean).join('; ');
 }
 function printColourMap() {
@@ -479,6 +553,14 @@ function altText(model, osm) {
 }
 
 // ---------------- Surface: land cover, contours or satellite ----------------
+// A New York bundle's NLCD land cover, the ground of the land-cover drape (MODELLED).
+const nlcdGround = () => (hasNlcd(state.bundle?.landcover) ? { landcover: state.bundle.landcover, bbox: state.bundle.bbox } : null);
+// The drape's credit: the table's, or for a baked photograph the bundle's.
+function surfaceAttribution() {
+  const S = SURFACES[state.surface];
+  if (state.surface === 'landcover' && nlcdGround()) return state.bundle.landcover.attribution;
+  return S?.fromBundle ? state.bundle?.imagery?.[S.fromBundle]?.attribution || null : S?.attribution;
+}
 for (const [id, s] of Object.entries(SURFACES)) $('surface').append(new Option(s.label, id, id === state.surface, id === state.surface));
 async function applySurface(id) {
   const { model, osm, opts, form } = state.model;
@@ -486,18 +568,21 @@ async function applySurface(id) {
   state.surface = id;
   const roads = state.layers.roads.colour_screen;
   // Dark roads disappear into a photograph; draw them light over satellite.
-  scene.setScreenColours({ roads: SURFACES[id]?.layer ? '#f2f2f2' : roads });
+  scene.setScreenColours({ roads: isPhoto(id) ? '#f2f2f2' : roads });
   try {
     if (id === 'landcover') {
-      scene.setDrape(state.drape = landcoverCanvas(model.grid, osm.features), 'landcover');
+      scene.setDrape(state.drape = landcoverCanvas(model.grid, osm.features, { nlcd: nlcdGround() }), 'landcover');
       note.textContent = '';
     } else if (id === 'contours') {
       const c = contourCanvas(model.grid, state.model.elev);
       scene.setDrape(state.drape = c.canvas, 'contours');
       note.textContent = `Contours every ${c.interval} m; heavier line every ${c.indexInterval} m. Drawn from the elevation data used for the model.`;
     } else {
-      note.textContent = 'Loading satellite imagery from EOX…';
-      const img = await imageryCanvas(id, state.bbox, model.grid);
+      const S = SURFACES[id];
+      note.textContent = S.fromBundle ? 'Drawing the aerial photograph…' : 'Loading satellite imagery from EOX…';
+      const img = S.fromBundle
+        ? await bundleImageryCanvas(state.bundle?.imagery?.[S.fromBundle], state.bundle?.bbox, state.bbox, model.grid)
+        : await imageryCanvas(id, state.bbox, model.grid);
       if (state.surface !== id || state.model?.model !== model) return;   // the choice changed while loading
       scene.setDrape(state.drape = img, id);
       note.textContent = SURFACES[id].note;
@@ -506,7 +591,7 @@ async function applySurface(id) {
     note.textContent = `${id === 'contours' ? 'Contours' : 'Satellite imagery'} could not be ${id === 'contours' ? 'drawn' : 'loaded'} (${err.message}). Showing land cover instead.`;
     state.surface = 'landcover'; $('surface').value = 'landcover';
     scene.setScreenColours({ roads });
-    scene.setDrape(state.drape = landcoverCanvas(model.grid, osm.features), 'landcover');
+    scene.setDrape(state.drape = landcoverCanvas(model.grid, osm.features, { nlcd: nlcdGround() }), 'landcover');
   }
   refreshCaption();
 }
@@ -538,7 +623,7 @@ $('dl-3mf').onclick = async () => {
       title: state.name || 'Terrain model', parts,
       metadata: {
         Designer: 'Hyperscale Landscapes (browser)',
-        Description: captionText(opts, form, { print: true }) + (dcMesh ? ` ${t('dc.print.note')} ${dcCaptionLine(state.massing, state.dcPlan, { zExag: opts.zExag, inPrint: true })}` : ''),
+        Description: captionText(opts, form, { print: true }) + (dcMesh ? ` ${t('dc.print.note')} ${dcCaptionLine(state.massing, state.dcPlan, { zExag: opts.zExag, inPrint: true, region: state.region })}` : ''),
         Copyright: `${elevAttr()}; Map data ${OSM_ATTR}`,
         LicenseTerms: 'Map data ODbL 1.0',
         CreationDate: new Date().toISOString().slice(0, 10),
@@ -566,21 +651,22 @@ $('dl-viewer').onclick = async () => {
       .filter(id => ELECTRICITY.includes(id) || model.layers[id]?.indices.length);
     const legend = shown.map(id => { const L = screenLayer(id); return { id, swatch: L.swatch, name: L.name, colour: L.colour_screen, why: L.why }; });
     const { w, h } = bboxSizeKm(state.bbox);
-    const caption = captionLines({ name: state.name, exaggeration: t('caption.exag', { x: opts.zExag }), sources: sourcesText(false), legend: boundaryLegend() });
+    const caption = captionLines({ name: state.name, exaggeration: t('caption.exag', { x: opts.zExag }), sources: sourcesText(false), legend: boundaryLegend(), land: siteNote()?.short });
     const blob = await buildViewer({
       model, legend, colours, printColours: printColourMap(), caption, zExag: opts.zExag, slug: slug(),
       seed: siteSeed(), view: { look: scene.view.look, brushwork: scene.view.brushwork, relief: scene.view.relief, crowns: scene.view.crowns, mist: { ...scene.view.mist }, contours: scene.view.contours, ctx: state.ctxView, labels: scene.labelsOn,
-        water: waterView(), runoffOpacity: scene.runoffOpacity, spri: spriView(), naei: naeiView() },
+        water: waterView(), runoffOpacity: scene.runoffOpacity, spri: spriView(), naei: naeiView(), records: [...scene.recordsShown] },
       relief: reliefOf(model, opts),
       props: state.bundle?.props || null, subsurface: state.bundle?.subsurface || null,
-      water: state.bundle?.water ? { section: state.bundle.water, layers: state.layers.water?.sublayers || null } : null,
-      pollution: state.bundle?.pollution ? { section: state.bundle.pollution, layers: state.layers.pollution?.sublayers || null, breaks: state.naeiBreaks } : null,
+      water: scotWater() ? { section: state.bundle.water, layers: state.layers.water?.sublayers || null } : null,
+      pollution: scotPollution() ? { section: state.bundle.pollution, layers: state.layers.pollution?.sublayers || null, breaks: state.naeiBreaks } : null,
+      records: usRecords(state.bundle),
       context: state.bundle?.context ? { ...state.bundle.context, model_bbox: state.bundle.bbox } : null,
       datacentre: state.dcPlan || model.vectors?.boundary ? { plan: state.dcPlan, on: !!state.dcOn, boundaryOn: state.boundaryOn !== false,
-        caption: state.dcPlan ? dcCaptionLine(state.massing, state.dcPlan, { zExag: opts.zExag }) : '',
+        caption: state.dcPlan ? dcCaptionLine(state.massing, state.dcPlan, { zExag: opts.zExag, region: state.region }) : '',
         text: { toggle: t('dc.toggle'), toggleWhy: t('dc.toggle.why'), why: t('dc.why'), boundary: t('dc.boundary'), boundaryWhy: t('dc.boundary.why') } } : null,
       text: Object.fromEntries([...EXTRAS_KEYS, ...GEOLOGY_TEXT_KEYS].map(k => [k, t(k)])),
-      sub: `${state.bbox.minLat.toFixed(3)}–${state.bbox.maxLat.toFixed(3)}°N, ${Math.abs(state.bbox.maxLon).toFixed(3)}–${Math.abs(state.bbox.minLon).toFixed(3)}°W · ${w.toFixed(1)} × ${h.toFixed(1)} km · from the ${opts.printSize} mm print model`,
+      sub: `${state.bbox.minLat.toFixed(3)}–${state.bbox.maxLat.toFixed(3)}°N, ${Math.abs(state.bbox.maxLon).toFixed(3)}–${Math.abs(state.bbox.minLon).toFixed(3)}°W · ${regionInfo(state.region).units === 'us' ? `${(w / 1.609344).toFixed(1)} × ${(h / 1.609344).toFixed(1)} mi (${w.toFixed(1)} × ${h.toFixed(1)} km)` : `${w.toFixed(1)} × ${h.toFixed(1)} km`} · from the ${opts.printSize} mm print model`,
       drape: state.drape, drapeKind: state.surface === 'landcover' ? 'landcover' : state.surface,
       alt: draftAlt({ name: state.name, report: model.report, exaggeration: t('caption.exag', { x: opts.zExag }), surface: SURFACES[state.surface].label.toLowerCase() }),
     });
@@ -609,16 +695,21 @@ $('dl-pollution-manifest').onclick = () => {
   save(new Blob([JSON.stringify(m, null, 2)], { type: 'application/json' }), `${slug()}-pollution-manifest.json`);
 };
 function showPollutionDownloads() {
-  $('pollution-downloads').hidden = !state.bundle?.pollution;
+  $('pollution-downloads').hidden = !scotPollution();
+  $('records-downloads').hidden = !state.records?.length;
   showDataDownloads();
 }
+// New York records (TRI, NEI, EIA-860, DEC): a CSV, a GeoJSON and a manifest, generated from the bundle.
+$('dl-records-csv').onclick = () => save(new Blob([recordsCSV(state.records)], { type: 'text/csv' }), `${slug()}-records.csv`);
+$('dl-records-geojson').onclick = () => save(new Blob([JSON.stringify(recordsGeoJSON(state.records, state.bundle, { name: state.name }))], { type: 'application/geo+json' }), `${slug()}-records.geojson`);
+$('dl-records-manifest').onclick = () => save(new Blob([JSON.stringify(recordsManifest(state.records, { name: state.name, bbox: state.bundle.bbox, shown: scene.recordsShown }), null, 2)], { type: 'application/json' }), `${slug()}-records-manifest.json`);
 function showWaterDownloads() {
   $('water-downloads').hidden = !(state.bundle?.water?.supply_catchments || state.bundle?.water?.surface_water);
   showDataDownloads();
 }
 // Step 4, Data: the JSON, GeoJSON and CSV files, shown when the site has any.
 function showDataDownloads() {
-  const any = ['water-downloads', 'pollution-downloads', 'geology-downloads'].some(id => !$(id).hidden);
+  const any = ['water-downloads', 'pollution-downloads', 'records-downloads', 'geology-downloads'].some(id => !$(id).hidden);
   $('data-h').hidden = $('data-downloads').hidden = $('data-hint').hidden = !any;
 }
 // Legends (step 3): geology and pollution; the panel shows when either has something.

@@ -1,0 +1,237 @@
+<!doctype html>
+<!-- Generated from web/scotland/index.html by tools/make_region_pages.py: edit that file and rerun the script, not this one. -->
+<html lang="en-US" data-region="US-NY">
+<head>
+<meta charset="utf-8">
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hyperscale Landscapes: New York</title>
+<meta name="description" content="Make and print landscape models of hyperscale AI data centers in New York. Free, open source, and runs entirely in your browser.">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 L11 12 L17 20 L22 14 L30 26Z' fill='%238B7355'/%3E%3Crect x='18' y='19' width='8' height='7' fill='%23000000'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.min.js",
+  "three/addons/": "./vendor/three/addons/",
+  "gifenc": "./vendor/gifenc.js",
+  "hl/caption": "./js/scene/caption.js"
+} }
+</script>
+</head>
+<body>
+<a class="skip" href="new-york/#main">Skip to content</a>
+<header class="site tool">
+  <p class="wordmark"><a class="home" href="./"><span data-i18n="app.title">Hyperscale Landscapes</span></a></p>
+  <h1>New York <span class="status-badge">In development</span></h1>
+  <p class="lede"><span class="nb">Make and Print Landscape Models</span> <span class="nb">of Hyperscale AI Data Centers.</span></p>
+  <p class="region-nav" id="region-pages">Other regions: <a href="scotland/">Scotland</a></p>
+</header>
+
+<main id="main">
+  <section class="step" id="pick" aria-labelledby="pick-h">
+    <h2 id="pick-h"><span class="num" aria-hidden="true">1</span><span data-i18n="step.pick"></span></h2>
+    <div class="pick-grid">
+      <div class="pick-controls">
+        <fieldset>
+          <legend>New York hyperscale data center sites</legend>
+          <label for="site-select" class="visually-hidden">Choose a hyperscale data center site</label>
+          <select id="site-select"><option value="">Choose a site…</option></select>
+          <p class="hint">Large loads in the NYISO interconnection queue, with planning records and local reporting. Each site's sources are listed when you choose it.</p>
+          <div id="site-facts" class="site-facts" aria-live="polite" hidden></div>
+        </fieldset>
+        <div class="row" hidden>
+          <label for="region-select">Search in</label>
+          <select id="region-select"></select>
+        </div>
+        <details class="own-area" open>
+          <summary>Or choose your own area</summary>
+          <form id="search" class="row" role="search">
+            <label for="q" data-i18n="pick.search"></label>
+            <div class="inline"><input id="q" type="search" autocomplete="off" required><button data-i18n="pick.search.button"></button></div>
+            <p class="hint" data-i18n="pick.search.privacy"></p>
+            <ul id="results" class="results" aria-live="polite"></ul>
+          </form>
+          <fieldset>
+            <legend data-i18n="pick.draw"></legend>
+            <div class="inline">
+              <button type="button" id="draw-box" data-i18n="pick.draw.box"></button>
+              <button type="button" id="draw-poly" data-i18n="pick.draw.polygon"></button>
+              <button type="button" id="draw-finish" data-i18n="pick.draw.finish" hidden></button>
+            </div>
+          </fieldset>
+          <div class="row">
+            <label for="upload" data-i18n="pick.upload"></label>
+            <input id="upload" type="file" accept=".geojson,.json,.kml,.kmz">
+            <p class="hint" data-i18n="pick.upload.help"></p>
+          </div>
+          <details>
+            <summary data-i18n="pick.coords"></summary>
+            <form id="coords" class="coords">
+              <label>South <input name="minLat" type="number" step="any" required></label>
+              <label>North <input name="maxLat" type="number" step="any" required></label>
+              <label>West <input name="minLon" type="number" step="any" required></label>
+              <label>East <input name="maxLon" type="number" step="any" required></label>
+              <button data-i18n="pick.coords.apply"></button>
+            </form>
+          </details>
+        </details>
+      </div>
+      <div id="map" class="map" aria-label="Map for choosing an area"></div>
+    </div>
+    <p id="area" class="status" aria-live="polite"></p>
+  </section>
+
+  <section class="step" id="size" aria-labelledby="size-h">
+    <h2 id="size-h"><span class="num" aria-hidden="true">2</span><span data-i18n="step.size"></span></h2>
+    <form id="options" class="options">
+      <label><span data-i18n="size.print"></span>
+        <select name="printSize"><option value="200" selected>200 mm</option><option value="150">150 mm</option><option value="120">120 mm</option></select></label>
+      <label><span data-i18n="size.exag"></span>
+        <select name="zExag"><option value="1">×1 (true)</option><option value="1.5">×1.5</option><option value="2" selected>×2</option><option value="3">×3</option></select></label>
+      <p class="hint" id="exag-note"></p>
+      <button id="build" class="primary" data-i18n="build.button" disabled></button>
+      <p class="hint" id="build-hint" data-i18n="build.needarea"></p>
+      <p id="build-status" class="status" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section class="step" id="preview" aria-labelledby="preview-h" hidden>
+    <h2 id="preview-h"><span class="num" aria-hidden="true">3</span><span data-i18n="step.preview"></span></h2>
+    <div id="view" class="view"></div>
+    <p class="hint view-keys">Drag to turn, right-drag to move, scroll to zoom. Or click the model and use the arrow keys to move it; Shift + arrow keys to turn.</p>
+    <details class="studio-wrap" id="layers-panel" open>
+      <summary>Layers, surface and background</summary>
+      <p class="hint layers-note">Options to change how the model is drawn on screen as well as in exported or download images. Files for 3D printing are not affected.</p>
+      <div class="layers layers-panel">
+        <div>
+          <h3 data-i18n="preview.layers"></h3>
+          <ul id="layer-list"></ul>
+          <p id="dc-note" class="hint" hidden></p>
+        </div>
+        <div>
+          <div id="context-slot"></div>
+          <h3><label for="surface">Surface</label></h3>
+          <select id="surface"></select>
+          <p id="surface-note" class="hint" aria-live="polite"></p>
+          <div id="style-slot"></div>
+        </div>
+      </div>
+    </details>
+    <details class="studio-wrap" id="legends-panel" hidden>
+      <summary>Legends</summary>
+      <div class="legend-blocks">
+        <section id="geology-legend" aria-label="Geology" hidden><div id="geology-slot"></div></section>
+        <section id="pollution-legend" aria-labelledby="pollution-legend-h" hidden>
+          <h3 id="pollution-legend-h">Pollution</h3>
+          <div id="pollution-legend-slot"></div>
+        </section>
+      </div>
+    </details>
+    <details class="studio-wrap" id="data-notes">
+      <summary>Data notes</summary>
+      <p id="caption" class="caption"></p>
+    </details>
+    <details class="studio-wrap">
+      <summary>Studio: camera, light and model</summary>
+      <div id="studio"></div>
+    </details>
+    <details class="studio-wrap" id="section-panel">
+      <summary>Cross-section</summary>
+      <p class="hint">Draw a line across the area on the map, for example from a village through the site to a substation. The profile shows the ground, buildings at their heights, the proposed building at its stated height, and what the line crosses.</p>
+      <div class="inline">
+        <button type="button" id="section-draw">Draw a line on the map</button>
+        <label>Vertical scale
+          <select id="section-vex">
+            <option value="1" selected>True (×1)</option><option value="2">×2</option>
+            <option value="5">×5</option><option value="10">×10</option>
+          </select></label>
+        <button type="button" id="section-svg" disabled>Save SVG</button>
+        <button type="button" id="section-png" disabled>Save PNG</button>
+      </div>
+      <p id="section-status" class="hint" aria-live="polite"></p>
+      <figure id="section-figure" class="section-figure"></figure>
+    </details>
+  </section>
+
+  <section class="step" id="export" aria-labelledby="export-h" hidden>
+    <h2 id="export-h"><span class="num" aria-hidden="true">4</span><span data-i18n="step.export"></span></h2>
+    <h3>Images and animations</h3>
+    <div id="export-media" class="studio export-media"></div>
+    <div class="studio export-media">
+      <fieldset id="export-legend"><legend>Legend</legend></fieldset>
+      <fieldset id="export-geology" hidden><legend>Geology cross sections</legend></fieldset>
+    </div>
+
+    <h3>Digital artifacts</h3>
+    <div class="dl-cols">
+      <div class="inline downloads">
+        <button type="button" id="dl-viewer">Interactive 3D viewer (HTML)</button>
+      </div>
+      <div>
+        <p class="hint">A single file that opens in any browser, works offline, and can be emailed. It has the same controls as this preview.</p>
+        <p id="viewer-info" class="hint" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <h3>3D printing</h3>
+    <div class="dl-cols">
+      <div>
+        <label class="print-colours"><span data-i18n="size.preset"></span>
+          <select name="preset" id="preset" form="options"></select></label>
+        <p class="hint">Options change how the 3MF print file is split into colored parts, one per filament. The shape is the same in every set; Studio's <em>Print colors</em> shows the choice on screen.</p>
+        <div id="dc-print-slot" class="dc-print"></div>
+      </div>
+      <div>
+        <div class="inline downloads">
+          <button type="button" id="dl-3mf" class="primary" data-i18n="export.3mf"></button>
+          <button type="button" id="dl-stl" data-i18n="export.stl"></button>
+        </div>
+        <p class="hint" data-i18n="export.3mf.help"></p>
+        <p id="pauses" class="hint"></p>
+        <p><a href="https://github.com/jamiejcross/hyperscale-landscapes/tree/main/docs" data-i18n="export.newprint"></a></p>
+      </div>
+    </div>
+    <p class="note"><span data-i18n="export.lowres"></span> <a href="https://github.com/jamiejcross/hyperscale-landscapes#for-technical-users">How to run the Python tool</a></p>
+
+    <h3 id="data-h" hidden>Data</h3>
+    <div id="data-downloads" class="inline downloads" hidden>
+      <span id="water-downloads" class="inline" hidden>
+        <button type="button" id="dl-water-geojson">Water layers (GeoJSON)</button>
+        <button type="button" id="dl-water-manifest">Water sources and methods (JSON)</button>
+      </span>
+      <span id="pollution-downloads" class="inline" hidden>
+        <button type="button" id="dl-pollution-csv">Pollution releases and emissions (CSV)</button>
+        <button type="button" id="dl-pollution-manifest">Pollution sources and methods (JSON)</button>
+      </span>
+      <span id="records-downloads" class="inline" hidden>
+        <button type="button" id="dl-records-csv">Records near the site (CSV)</button>
+        <button type="button" id="dl-records-geojson">Records near the site (GeoJSON)</button>
+        <button type="button" id="dl-records-manifest">Records sources and methods (JSON)</button>
+      </span>
+      <span id="geology-downloads" class="inline" hidden></span>
+    </div>
+    <p id="data-hint" class="hint" hidden>Each file lists where its data came from (file, date and hash) and how it is drawn.</p>
+  </section>
+</main>
+
+<footer class="site">
+  <p class="logos">
+    <a class="ai-label" href="https://github.com/jamiejcross/AI-HumanLabour-PlanetaryResources"><img class="ai-logo" src="img/ai-planetary-resources.webp" width="2000" height="281" alt="AI uses Human Labour and Planetary Resources"></a>
+    <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license"><img src="img/cc-by-nc-sa.svg" width="88" height="31" alt="Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence"></a>
+  </p>
+  <p class="made"><span data-i18n="app.tagline2"></span> In active development: <a href="https://github.com/jamiejcross/hyperscale-landscapes/commits/main">latest updates</a>.</p>
+  <p data-i18n="footer.licence"></p>
+  <details class="credits-wrap">
+    <summary>Credits</summary>
+    <p class="credits" data-i18n="footer.credits"></p>
+  </details>
+  <p><span data-i18n="footer.attr"></span> · <a href="privacy.html" data-i18n="footer.privacy"></a> ·
+     <a href="https://github.com/jamiejcross/hyperscale-landscapes/blob/main/DATA_LICENCES.md" data-i18n="footer.sources"></a> ·
+     <a href="https://github.com/jamiejcross/hyperscale-landscapes" data-i18n="footer.code"></a></p>
+</footer>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

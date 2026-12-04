@@ -4,208 +4,155 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hyperscale Landscapes</title>
-<meta name="description" content="An Open Tool for Making and Printing Landscape Data Visualisations around Hyperscale Data Centres. Runs entirely in your browser.">
+<meta name="description" content="Make and print maps and 3D models of the land around proposed AI data centres. Free, open source, and runs entirely in your browser.">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 L11 12 L17 20 L22 14 L30 26Z' fill='%238B7355'/%3E%3Crect x='18' y='19' width='8' height='7' fill='%23000000'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/app.css">
-<script type="importmap">
-{ "imports": {
-  "three": "./vendor/three/three.module.min.js",
-  "three/addons/": "./vendor/three/addons/",
-  "gifenc": "./vendor/gifenc.js",
-  "hl/caption": "./js/scene/caption.js"
-} }
+<script>
+  // The Scotland tool lived here until Dec 2026: send old links (index.html?site=…) to it.
+  if (location.search) location.replace('scotland/' + location.search + location.hash);
 </script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 L11 12 L17 20 L22 14 L30 26Z' fill='%238B7355'/%3E%3Crect x='18' y='19' width='8' height='7' fill='%23000000'/%3E%3C/svg%3E">
+<link rel="preload" as="image" type="image/webp"
+  imagesrcset="img/home/hero-800.webp 800w, img/home/hero-1600.webp 1600w, img/home/hero-2400.webp 2400w"
+  imagesizes="(min-width: 1280px) 1248px, calc(100vw - 32px)">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/home-v2.css">
 </head>
-<body>
+<body class="home">
 <a class="skip" href="#main">Skip to content</a>
+
 <header class="site">
   <h1 data-i18n="app.title">Hyperscale Landscapes</h1>
-  <p><span data-i18n="app.tagline"></span><br><span data-i18n="app.tagline2"></span></p>
-  <div class="header-logos">
+  <p class="lede"><span class="nb">Make and Print Landscape Models</span> <span class="nb">of Hyperscale AI Data Centres.</span></p>
+  <p class="lede-sub">Free, open source, and runs entirely in your browser.</p>
+  <p class="badges">
     <a class="cc" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license"><img src="img/cc-by-nc-sa.svg" width="88" height="31" alt="Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence"></a>
-    <img class="logo" src="img/ai-planetary-resources.webp" width="2000" height="281" alt="AI uses Human Labour and Planetary Resources">
-  </div>
+    <a class="ai-label" href="https://github.com/jamiejcross/AI-HumanLabour-PlanetaryResources"><img class="ai-logo" src="img/ai-planetary-resources.webp" width="2000" height="281" alt="AI uses Human Labour and Planetary Resources"></a>
+  </p>
+  <p class="actions">
+    <a class="cta" href="scotland/">Open the Scotland tool <span aria-hidden="true">→</span></a>
+    <a class="cta-quiet" href="#coverage-h">All locations <span aria-hidden="true">↓</span></a>
+  </p>
 </header>
 
 <main id="main">
-  <section class="step" id="pick" aria-labelledby="pick-h">
-    <h2 id="pick-h"><span class="num" aria-hidden="true">1</span><span data-i18n="step.pick"></span></h2>
-    <div class="pick-grid">
-      <div class="pick-controls">
-        <fieldset>
-          <legend data-i18n="pick.sites"></legend>
-          <label for="site-select" class="visually-hidden">Choose a Scottish hyperscale data centre site</label>
-          <select id="site-select"><option value="">Choose a site…</option></select>
-          <p class="hint" data-i18n="pick.sites.help"></p>
-          <p class="hint"><a href="https://www.google.com/maps/d/viewer?mid=1iGmWc4tSHrLNwDRCFz86dLgBFWWw-Kg" rel="noopener" target="_blank" data-i18n="pick.sites.aprs"></a></p>
-          <div id="site-facts" class="site-facts" aria-live="polite" hidden></div>
-        </fieldset>
-        <form id="search" class="row" role="search">
-          <label for="q" data-i18n="pick.search"></label>
-          <div class="inline"><input id="q" type="search" autocomplete="off" required><button data-i18n="pick.search.button"></button></div>
-          <p class="hint" data-i18n="pick.search.privacy"></p>
-          <ul id="results" class="results" aria-live="polite"></ul>
-        </form>
-        <fieldset>
-          <legend data-i18n="pick.draw"></legend>
-          <div class="inline">
-            <button type="button" id="draw-box" data-i18n="pick.draw.box"></button>
-            <button type="button" id="draw-poly" data-i18n="pick.draw.polygon"></button>
-            <button type="button" id="draw-finish" data-i18n="pick.draw.finish" hidden></button>
-          </div>
-        </fieldset>
-        <div class="row">
-          <label for="upload" data-i18n="pick.upload"></label>
-          <input id="upload" type="file" accept=".geojson,.json,.kml,.kmz">
-          <p class="hint" data-i18n="pick.upload.help"></p>
-        </div>
-        <details>
-          <summary data-i18n="pick.coords"></summary>
-          <form id="coords" class="coords">
-            <label>South <input name="minLat" type="number" step="any" required></label>
-            <label>North <input name="maxLat" type="number" step="any" required></label>
-            <label>West <input name="minLon" type="number" step="any" required></label>
-            <label>East <input name="maxLon" type="number" step="any" required></label>
-            <button data-i18n="pick.coords.apply"></button>
-          </form>
-        </details>
+  <figure class="hero">
+    <picture>
+        <source type="image/webp"
+          srcset="img/home/hero-800.webp 800w, img/home/hero-1600.webp 1600w, img/home/hero-2400.webp 2400w"
+          sizes="(min-width: 1280px) 1248px, calc(100vw - 32px)">
+        <img src="img/home/hero.jpg" width="2400" height="1371" fetchpriority="high"
+          alt="Oblique 3D view of farmland and hills at Auchtertool (Cato), Fife: a proposed data centre's buildings in grey, its application boundary in red, woods, a reservoir, wind turbines and power lines.">
+      </picture>
+    <figcaption>
+      <strong>Proposed data centre, Cato, Auchtertool (Fife).</strong> Grey: proposed buildings.<br>
+      <span class="key-red">Red line</span>: planning application boundary.
+      Made with Hyperscale Landscapes from Scottish Government LiDAR and OpenStreetMap.
+    </figcaption>
+  </figure>
+
+  <section class="what" aria-labelledby="what-h">
+    <h2 id="what-h">What you can make</h2>
+    <div class="row">
+      <picture>
+        <source type="image/webp" srcset="img/home/model-700.webp 700w, img/home/model-1400.webp 1400w"
+          sizes="(min-width: 48rem) 50vw, 100vw">
+        <img src="img/home/model-crop.jpg" width="1400" height="452" loading="lazy" decoding="async"
+          alt="A printable 3D model of the land round Auchtertool (Cato), Fife, with the proposed data centre and its boundary.">
+      </picture>
+      <div>
+        <h3>3D-Models</h3>
+        <p>Create images for print, digital and social media. Generate an offline 3D viewer you can share as a single file. Download files (<abbr title="3D Manufacturing Format">3MF</abbr> and <abbr title="Stereolithography">STL</abbr>) for desktop 3D printers.</p>
       </div>
-      <div id="map" class="map" aria-label="Map for choosing an area"></div>
     </div>
-    <p id="area" class="status" aria-live="polite"></p>
+    <div class="row">
+      <picture>
+        <source type="image/webp" srcset="img/home/plan-700.webp 700w, img/home/plan-1400.webp 1400w"
+          sizes="(min-width: 48rem) 50vw, 100vw">
+        <img class="plan" src="img/home/plan.jpg" width="1400" height="878" loading="lazy" decoding="async"
+          alt="Top-down view of the same model: the proposed buildings, woods, roads and settlements.">
+      </picture>
+      <div>
+        <h3>Plan views and cross-sections</h3>
+        <p>Create and export images and cross-sections for leaflets, slides, and social media.</p>
+      </div>
+    </div>
+    <p class="data-note">Built from public data: LiDAR terrain, OpenStreetMap buildings, roads and woodland, planning application boundaries and satellite imagery. Geology, water and pollution layers are included where available and can be downloaded as data <span class="nb">(GeoJSON, CSV).</span>
+      <a href="https://github.com/jamiejcross/hyperscale-landscapes/blob/main/DATA_LICENCES.md">Data sources and licences</a></p>
   </section>
 
-  <section class="step" id="size" aria-labelledby="size-h">
-    <h2 id="size-h"><span class="num" aria-hidden="true">2</span><span data-i18n="step.size"></span></h2>
-    <form id="options" class="options">
-      <label><span data-i18n="size.print"></span>
-        <select name="printSize"><option value="200" selected>200 mm</option><option value="150">150 mm</option><option value="120">120 mm</option></select></label>
-      <label><span data-i18n="size.exag"></span>
-        <select name="zExag"><option value="1">×1 (true)</option><option value="1.5">×1.5</option><option value="2" selected>×2</option><option value="3">×3</option></select></label>
-      <p class="hint" id="exag-note"></p>
-      <button id="build" class="primary" data-i18n="build.button" disabled></button>
-      <p id="build-status" class="status" role="status" aria-live="polite"></p>
-    </form>
+  <section class="coverage" aria-labelledby="coverage-h">
+    <h2 id="coverage-h">Coverage</h2>
+    <p class="sub">Choose a location to open its data sets and site models.</p>
+    <ul class="regions">
+      <li>
+        <a href="scotland/">
+          <span class="thumb">
+            <picture>
+              <source type="image/webp" srcset="img/home/scotland-600.webp 600w, img/home/scotland-1200.webp 1200w"
+                sizes="(min-width: 64rem) 390px, (min-width: 40rem) 45vw, 100vw">
+              <img src="img/home/scotland.jpg" width="1200" height="752" loading="lazy" decoding="async"
+                alt="Point-cloud view of the land round Auchtertool (Cato), Fife.">
+            </picture>
+          </span>
+          <span class="country">Scotland</span>
+          <span class="area">Central Belt</span>
+          <span class="go">Open tool <span aria-hidden="true">→</span></span>
+        </a>
+      </li>
+      <li>
+        <a href="new-york/">
+          <span class="thumb">
+            <picture>
+              <source type="image/webp" srcset="img/home/new-york-600.webp 600w, img/home/new-york-1200.webp 1200w"
+                sizes="(min-width: 64rem) 390px, (min-width: 40rem) 45vw, 100vw">
+              <img src="img/home/new-york.jpg" width="1200" height="752" loading="lazy" decoding="async"
+                alt="Point-cloud view of the land and power lines round the former Cayuga coal plant, Lansing, New York, with Cayuga Lake behind.">
+            </picture>
+            <span class="badge">In development</span>
+          </span>
+          <span class="country">USA</span>
+          <span class="area">Upstate New York</span>
+          <span class="go">Preview <span aria-hidden="true">→</span></span>
+        </a>
+      </li>
+      <li class="suggest">
+        <a href="https://github.com/jamiejcross/hyperscale-landscapes/issues/new">
+          <span class="thumb"><span class="plus" aria-hidden="true">+</span></span>
+          <span class="country">Your area?</span>
+          <span class="area">Suggest a location</span>
+          <span class="go">Open an issue on GitHub <span aria-hidden="true">→</span></span>
+        </a>
+      </li>
+    </ul>
   </section>
 
-  <section class="step" id="preview" aria-labelledby="preview-h" hidden>
-    <h2 id="preview-h"><span class="num" aria-hidden="true">3</span><span data-i18n="step.preview"></span></h2>
-    <div id="view" class="view"></div>
-    <p class="hint view-keys">Drag to turn, right-drag to move, scroll to zoom. Or click the model and use the arrow keys to move it; Shift + arrow keys to turn.</p>
-    <details class="studio-wrap" id="layers-panel">
-      <summary>Layers, surface and background</summary>
-      <p class="hint layers-note">Options to change how the model is drawn on screen as well as in exported or download images. Files for 3D printing are not affected.</p>
-      <div class="layers layers-panel">
-        <div>
-          <h3 data-i18n="preview.layers"></h3>
-          <ul id="layer-list"></ul>
-          <p id="dc-note" class="hint" hidden></p>
-        </div>
-        <div>
-          <div id="context-slot"></div>
-          <h3><label for="surface">Surface</label></h3>
-          <select id="surface"></select>
-          <p id="surface-note" class="hint" aria-live="polite"></p>
-          <div id="style-slot"></div>
-        </div>
-      </div>
-    </details>
-    <details class="studio-wrap" id="legends-panel" hidden>
-      <summary>Legends</summary>
-      <div class="legend-blocks">
-        <section id="geology-legend" aria-label="Geology" hidden><div id="geology-slot"></div></section>
-        <section id="pollution-legend" aria-labelledby="pollution-legend-h" hidden>
-          <h3 id="pollution-legend-h">Pollution</h3>
-          <div id="pollution-legend-slot"></div>
-        </section>
-      </div>
-    </details>
-    <details class="studio-wrap" id="data-notes">
-      <summary>Data notes</summary>
-      <p id="caption" class="caption"></p>
-    </details>
-    <details class="studio-wrap">
-      <summary>Studio: camera, light and model</summary>
-      <div id="studio"></div>
-    </details>
-    <details class="studio-wrap" id="section-panel">
-      <summary>Cross-section</summary>
-      <p class="hint">Draw a line across the area on the map, for example from a village through the site to a substation. The profile shows the ground, buildings at their heights, the proposed building at its stated height, and what the line crosses.</p>
-      <div class="inline">
-        <button type="button" id="section-draw">Draw a line on the map</button>
-        <label>Vertical scale
-          <select id="section-vex">
-            <option value="1" selected>True (×1)</option><option value="2">×2</option>
-            <option value="5">×5</option><option value="10">×10</option>
-          </select></label>
-        <button type="button" id="section-svg" disabled>Save SVG</button>
-        <button type="button" id="section-png" disabled>Save PNG</button>
-      </div>
-      <p id="section-status" class="hint" aria-live="polite"></p>
-      <figure id="section-figure" class="section-figure"></figure>
-    </details>
-  </section>
-
-  <section class="step" id="export" aria-labelledby="export-h" hidden>
-    <h2 id="export-h"><span class="num" aria-hidden="true">4</span><span data-i18n="step.export"></span></h2>
-    <h3>Images and animations</h3>
-    <div id="export-media" class="studio export-media"></div>
-    <div class="studio export-media">
-      <fieldset id="export-legend"><legend>Legend</legend></fieldset>
-      <fieldset id="export-geology" hidden><legend>Geology cross sections</legend></fieldset>
+  <section class="why" aria-labelledby="why-h">
+    <h2 id="why-h">Why this tool</h2>
+    <div class="cols">
+      <p>Accurate landscape data on terrain, buildings and vegetation is freely available in many countries. But the tools to manage or visualise that data can be inaccessible, costly or require specialist expertise.</p>
+      <p><strong>Hyperscale Landscapes</strong> is an open source tool for campaigners, organisers and researchers to make landscape data visualisations around AI data centres.</p>
     </div>
-
-    <h3>Digital artefacts</h3>
-    <div class="inline downloads">
-      <button type="button" id="dl-viewer">Interactive 3D viewer (HTML)</button>
-    </div>
-    <p class="hint">A single file that opens in any browser, works offline, and can be emailed. It has the same controls as this preview.</p>
-    <p id="viewer-info" class="hint" aria-live="polite"></p>
-
-    <h3>3D printing</h3>
-    <label class="print-colours"><span data-i18n="size.preset"></span>
-      <select name="preset" id="preset" form="options"></select></label>
-    <p class="hint">Options change how the 3MF print file is split into coloured parts, one per filament. The shape is the same in every set; Studio's <em>Print colours</em> shows the choice on screen.</p>
-    <div id="dc-print-slot" class="dc-print"></div>
-    <div class="inline downloads">
-      <button type="button" id="dl-3mf" class="primary" data-i18n="export.3mf"></button>
-      <button type="button" id="dl-stl" data-i18n="export.stl"></button>
-    </div>
-    <p class="hint" data-i18n="export.3mf.help"></p>
-    <p class="note" data-i18n="export.lowres"></p>
-    <p id="pauses" class="hint"></p>
-    <p><a href="https://github.com/jamiejcross/hyperscale-landscapes/tree/main/docs" data-i18n="export.newprint"></a></p>
-
-    <h3 id="data-h" hidden>Data</h3>
-    <div id="data-downloads" class="inline downloads" hidden>
-      <span id="water-downloads" class="inline" hidden>
-        <button type="button" id="dl-water-geojson">Water layers (GeoJSON)</button>
-        <button type="button" id="dl-water-manifest">Water sources and methods (JSON)</button>
-      </span>
-      <span id="pollution-downloads" class="inline" hidden>
-        <button type="button" id="dl-pollution-csv">Pollution releases and emissions (CSV)</button>
-        <button type="button" id="dl-pollution-manifest">Pollution sources and methods (JSON)</button>
-      </span>
-      <span id="geology-downloads" class="inline" hidden></span>
-    </div>
-    <p id="data-hint" class="hint" hidden>Each file lists where its data came from (file, date and hash) and how it is drawn.</p>
   </section>
 </main>
 
 <footer class="site">
   <p class="logos">
-    <img src="img/ai-planetary-resources.webp" width="2000" height="281" alt="AI uses Human Labour and Planetary Resources">
-    <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license"><img src="img/cc-by-nc-sa.svg" width="88" height="31" alt="Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence"></a>
+    <a class="ai-label" href="https://github.com/jamiejcross/AI-HumanLabour-PlanetaryResources"><img class="ai-logo" src="img/ai-planetary-resources.webp" width="2000" height="281" loading="lazy" alt="AI uses Human Labour and Planetary Resources"></a>
+    <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license"><img src="img/cc-by-nc-sa.svg" width="88" height="31" loading="lazy" alt="Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence"></a>
   </p>
-  <p data-i18n="footer.licence"></p>
-  <p class="credits" data-i18n="footer.credits"></p>
-  <p><span data-i18n="footer.attr"></span> · <a href="privacy.html" data-i18n="footer.privacy"></a> ·
-     <a href="https://github.com/jamiejcross/hyperscale-landscapes/blob/main/DATA_LICENCES.md" data-i18n="footer.sources"></a> ·
-     <a href="https://github.com/jamiejcross/hyperscale-landscapes" data-i18n="footer.code"></a></p>
+  <p class="made"><span data-i18n="app.tagline2">Designed by humans, responsibly coded with AI for use in campaigning, communications, and research.</span>
+    In active development: <a href="https://github.com/jamiejcross/hyperscale-landscapes/commits/main">latest updates</a>.</p>
+  <p data-i18n="footer.licence">Hyperscale Landscapes is a non-commercial research and educational project (University of Glasgow, UK; Cornell University, USA). Source code: GPL-3.0. Exports and downloads: CC BY-NC-SA 4.0. Data sources keep their own licences; outputs that contain non-commercial material carry a notice.</p>
+  <p class="credits" data-i18n="footer.credits">The Hyperscale Landscapes website is built in Javascript and Python, and uses open frameworks for 3D rendering (three.js) and mapping (leaflet). The website is co-created by Jamie Cross and Alex Nading and builds on arguments developed in their co-authored article, “The Hyperscale Landscape” (Nading and Cross, under review), which informed the conceptual framing, design decisions and choice of data sources. The site was designed by Cross using an approach to isometric landscapes inspired by the work of architects, graphic designers and game artists including Owen D. Pomfrey and Doug Miller, Glen Corpes and Peter Molyneux, Brad Crow and Tony Goodman, Li Han, Rod Hunt and Marina Tirurina. The colour palette of the “Guthrie” look is drawn from Sir James Guthrie’s Pastoral (1885) in the collection of the National Galleries of Scotland. The code was written and implemented using Claude Opus 5.5 (Anthropic), with all outputs verified, reviewed, revised and approved by Cross.</p>
+  <p><span data-i18n="footer.attr">Map data © OpenStreetMap contributors</span> · <a href="privacy.html" data-i18n="footer.privacy">Privacy</a> ·
+     <a href="https://github.com/jamiejcross/hyperscale-landscapes/blob/main/DATA_LICENCES.md" data-i18n="footer.sources">Data sources and licences</a> ·
+     <a href="https://github.com/jamiejcross/hyperscale-landscapes" data-i18n="footer.code">Source code</a></p>
 </footer>
-<script src="vendor/leaflet/leaflet.js"></script>
-<script type="module" src="js/app.js"></script>
+<script type="module">
+  // The English text above is the fallback; loadStrings swaps in the shared
+  // (translatable) strings when data/i18n is reachable.
+  import { loadStrings } from './js/i18n.js';
+  try { await loadStrings(); } catch (e) { /* keep the fallback text */ }
+</script>
 </body>
 </html>

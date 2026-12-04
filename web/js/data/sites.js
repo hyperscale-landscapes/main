@@ -3,9 +3,24 @@
 // common path makes no third-party requests at all.
 import { gunzipSync, strFromU8 } from '../../vendor/fflate.js';
 
-export async function listSites() {
+export async function listSites(search = globalThis.location?.search || '', pageRegion = null) {
   const r = await fetch('data/sites/index.json');
-  return (await r.json()).sites;
+  return pageSites(publicSites((await r.json()).sites, search), pageRegion);
+}
+
+// Each region has its own page (web/scotland/ and web/new-york/,
+// the second from tools/make_region_pages.py); a page lists only its own
+// region's sites. Sites without a region are Scottish. No page region: all.
+export function pageSites(sites, pageRegion = null) {
+  return pageRegion ? sites.filter(s => (s.region || 'GB-SCT') === pageRegion) : sites;
+}
+
+// Sites marked dev_only (the New York sites until the release gate passes:
+// licences, the US legal basis and the Indigenous tiered rule) are listed
+// only with ?dev=1 in the URL.
+export function publicSites(sites, search = '') {
+  const dev = new URLSearchParams(search).get('dev') === '1';
+  return dev ? sites : sites.filter(s => !s.dev_only);
 }
 
 export async function loadSite(entry) {

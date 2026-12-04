@@ -1,0 +1,695 @@
+{
+  "schema": "hyperscale-landscapes/us-ny-register@1",
+  "region": "US-NY",
+  "compiled": "2026-12-03",
+  "brief": "docs/claude-code-prompt-us-ny.md (v3), Stage 1",
+  "notes": [
+    "Corporate and planning facts only. No residents, objectors or private individuals are named. Where the NYISO workbook lists an individual as developer, the row is recorded without the name.",
+    "confidence: record = read in a primary record (NYISO workbook, DEC filing, municipal or county document, the applicant's own filing); reported = press, not yet checked against the record; unverified = tracker listing only.",
+    "Figures marked reported are 'as reported by <outlet>; not yet checked against the record'.",
+    "Pins are not recorded here. Site positions are fixed in Stage 2 from the records."
+  ],
+  "sources": {
+    "nyiso_queue": {
+      "title": "NYISO Interconnection Queue workbook, sheet 'Load Projects'",
+      "url": "https://www.nyiso.com/documents/20142/1407078/NYISO-Interconnection-Queue.xlsx",
+      "version": "Last-Modified 2026-11-13",
+      "accessed": "2026-12-03",
+      "licence": "© NYISO, all rights reserved; facts only (licence to verify)"
+    },
+    "eo62": {
+      "title": "Executive Order 62 (signed 2026-07-14): pause on DEC discretionary permits for data centres of 50 MW or more, pending a DPS Generic EIS",
+      "url": "https://www.dwt.com/blogs/energy--environmental-law-blog/2026/07/ny-data-center-permitting-pause-executive-order-62",
+      "accessed": "2026-12-03",
+      "confidence": "reported",
+      "note": "official text not yet read; law-firm summaries only"
+    }
+  },
+  "sites": [
+    {
+      "id": "cayuga-lansing",
+      "batch": "first five (confirmed by JC, 2026-12-03)",
+      "status": "proposed",
+      "place": "former Cayuga (Milliken) coal plant, east shore of Cayuga Lake, Milliken Station Road",
+      "jurisdiction": {
+        "state": "NY",
+        "county": "Tompkins",
+        "municipality": "Lansing",
+        "municipality_type": "town",
+        "lead_agency": "unknown"
+      },
+      "developer": [
+        {
+          "name": "Cayuga Operating Company, LLC",
+          "role": "NYISO load applicant",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        },
+        {
+          "name": "TeraWulf (project 'Lake Hawkeye' / 'Cayuga Data Campus')",
+          "role": "developer, as reported",
+          "confidence": "reported",
+          "source": "https://www.fingerlakes1.com/2026/11/20/lansing-votes-3-2-for-data-center-ban-as-landowner-protest-puts-outcome-in-doubt/"
+        }
+      ],
+      "facts": [
+        {
+          "field": "NYISO load requests",
+          "value": "Q1683 'Cayuga Compute' 88 MW (Tompkins; status 6, SIS approved; updated 2026-08-31); Q1733 'Cayuga Data' 162 MW (Tompkins; status 6; updated 2026-01-31); Q0850 'Cayuga Load' 50 MW (county given as Cayuga; Milliken 115 kV; status 7, FS pending). All at Milliken 115 kV substation, NYSEG.",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        },
+        {
+          "field": "total requested load",
+          "value": 300,
+          "unit": "MW",
+          "note": "sum of the three requests; the press figures of 50 and 300 MW correspond to Q0850 alone and to all three",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        },
+        {
+          "field": "site area",
+          "value": "180–183 acres (lease) / 438 acres (three-centre 'Cayuga Data Campus' presented to the planning board, April 2026)",
+          "confidence": "reported",
+          "source": "https://www.cornellsun.com/article/2026/04/pkauft5sq45u"
+        },
+        {
+          "field": "lake water",
+          "value": "up to 700,000 gallons a day of lake water stated at the planning board (petition source); developer said for dust management and power washing only",
+          "confidence": "reported",
+          "source": "https://finance.yahoo.com/news/terawulf-secures-zoning-approval-ny-153335651.html"
+        }
+      ],
+      "events": [
+        {
+          "date": "2025-11",
+          "event": "Town board withdraws proposed moratorium on large-scale development",
+          "confidence": "reported",
+          "source": "https://cornellsun.com/article/2025/12/lansing-board-withdraws-ordinance-that-would-have-stalled-terawulf-data-center"
+        },
+        {
+          "date": "2025-12",
+          "event": "Zoning Board of Appeals interpretation allows a site-plan application (data centre as 'general processing')",
+          "confidence": "reported",
+          "source": "https://www.fingerlakes1.com/2025/12/27/terawulf-data-center-clears-zoning-hurdle-in-lansing/"
+        },
+        {
+          "date": "2026-04",
+          "event": "Developer presents site plans for a three-centre campus to the planning board; no final application yet",
+          "confidence": "reported",
+          "source": "https://www.cornellsun.com/article/2026/04/pkauft5sq45u"
+        },
+        {
+          "date": "2026-11",
+          "event": "Developer sues the town over records requests and open-meetings issues",
+          "confidence": "reported",
+          "source": "https://www.fingerlakes1.com/2026/11/09/terawulf-takes-lansing-to-court-over-records-requests-as-data-center-ban-advances/"
+        },
+        {
+          "date": "2026-11-18",
+          "event": "Town board votes 3–2 for a zoning amendment that leaves data centres and crypto mines off the permitted uses; a landowner protest petition may require four votes; outcome unresolved",
+          "confidence": "reported",
+          "source": "https://www.fingerlakes1.com/2026/11/20/lansing-votes-3-2-for-data-center-ban-as-landowner-protest-puts-outcome-in-doubt/"
+        }
+      ],
+      "red_line_prospects": "planning-board site plans (April 2026) if published by the town; else tax parcels (Tompkins: check public parcel footprint)",
+      "missing": [
+        "town's own minutes and the zoning amendment text",
+        "the April 2026 site plans",
+        "SEQR lead agency and determination",
+        "status of the protest petition after 2026-11-20",
+        "DEC/SPDES record for the lake intake"
+      ],
+      "indigenous_context_preliminary": {
+        "boundary_intersects": false,
+        "nearest": "Onondaga Nation Reservation, 49.0 km (TIGER, 2026-12-03)",
+        "proposed_tier": "C",
+        "tier_source": "JC, 2026-12-02",
+        "nations_to_record": [
+          "Cayuga Nation",
+          "Seneca-Cayuga Nation (Oklahoma)"
+        ],
+        "notes": "The Cayuga Nation's trust land approved in 2023 (113.96 acres, Village of Union Springs and Town of Springport, Cayuga County; Federal Register 2023-06979) lies about 25 km north and is not near the extent. A Nation-published boundary should still be tested in Stage 2.",
+        "sources": [
+          "https://regulations.justia.com/regulations/fedreg/2023/04/04/2023-06979.html"
+        ]
+      },
+      "recommendation": "stand"
+    },
+    {
+      "id": "lysander",
+      "batch": "first five (confirmed by JC, 2026-12-03)",
+      "status": "paused",
+      "place": "Hencle Boulevard at Oswego Road, Baldwinsville",
+      "jurisdiction": {
+        "state": "NY",
+        "county": "Onondaga",
+        "municipality": "Lysander",
+        "municipality_type": "town",
+        "lead_agency": "unknown"
+      },
+      "developer": [
+        {
+          "name": "Ranalli SuperDC LLC",
+          "role": "NYISO load applicant",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        }
+      ],
+      "facts": [
+        {
+          "field": "NYISO load request",
+          "value": "Q1736 'Ranalli SuperDC' 270 MW; IR 2025-05-07; POI Clay to Pannell circuits PC-1 and PC-2 (NYPA); status 5, SIS in progress; updated 2026-06-30",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        },
+        {
+          "field": "reported size",
+          "value": "300 MW on about 120 acres",
+          "confidence": "reported",
+          "source": "https://cnycentral.com/news/local/state-moratorium-does-not-halt-local-review-of-proposed-lysander-data-center"
+        },
+        {
+          "field": "street address",
+          "value": "2200 Hencle Blvd (land-sale listing) vs '22 Hencle Boulevard' (TV report): unresolved",
+          "confidence": "reported",
+          "source": "https://www.cushmanwakefield.com/en/united-states/properties/for-sale/land/ny/baldwinsville/2200-hencle-blvd/y17627-s"
+        }
+      ],
+      "events": [
+        {
+          "date": "2026-04-16",
+          "event": "Town board authorises the town attorney to draft a moratorium on data centres",
+          "confidence": "record",
+          "source": "https://townoflysander.org/sites/default/files/2026-05/data_center_moratorium_updates.pdf"
+        },
+        {
+          "date": "2026-04-24",
+          "event": "Town board refers Local Law #4 of 2026 (six-month moratorium on data storage centres) to the county and town planning boards; hearing set for 7 May",
+          "confidence": "record",
+          "source": "https://townoflysander.org/sites/default/files/2026-05/data_center_moratorium_updates.pdf"
+        },
+        {
+          "date": "2026-04-27",
+          "event": "Town planning board recommends approval of Local Law #4 of 2026, 5–0",
+          "confidence": "record",
+          "source": "https://townoflysander.org/sites/default/files/2026-05/data_center_moratorium_updates.pdf"
+        },
+        {
+          "date": "2026-05-04",
+          "event": "Onondaga County Planning (case Z-26-107): 'No Position' on the moratorium; during it no applications for data storage facilities are accepted by any town board",
+          "confidence": "record",
+          "source": "https://townoflysander.org/sites/default/files/2026-05/ocpb_gml_admininstrative_review_recommendation_letter_0.pdf"
+        },
+        {
+          "date": "2026-05-07",
+          "event": "Public hearing on Local Law #4 of 2026; moratorium adopted (adoption date to confirm from minutes) with a Data Center Advisory Committee",
+          "confidence": "reported",
+          "source": "https://www.prismnews.com/local/onondaga-ny/lysander-adopts-six-month-moratorium-on-new-data-storage"
+        }
+      ],
+      "red_line_prospects": "no application can be filed during the moratorium; tax parcels named in the land-sale listing are a possible context outline only (Onondaga: check public parcel footprint)",
+      "missing": [
+        "adopted Local Law #4 and its expiry date",
+        "advisory committee papers (e.g. 28 Aug 2026)",
+        "the correct street number and tax parcels"
+      ],
+      "indigenous_context_preliminary": {
+        "boundary_intersects": false,
+        "nearest": "Onondaga Nation Reservation, 26.1 km (TIGER, 2026-12-03)",
+        "proposed_tier": "B or C (JC to decide)",
+        "nations_to_record": [
+          "Onondaga Nation"
+        ],
+        "notes": "The Onondaga Nation's own land-rights pages describe its 2005 action as covering a 40-mile-wide strip from the Thousand Islands to Pennsylvania, with Onondaga County at its centre, and publish maps of it. Whether Baldwinsville lies inside needs the Nation's map, not a reconstruction; no polygon would be drawn in either tier.",
+        "sources": [
+          "https://www.onondaganation.org/land-rights/",
+          "https://onondaganation.org/land-rights/maps",
+          "https://www.onondaganation.org/land-rights/faq/"
+        ]
+      },
+      "recommendation": "stand, but no site-plan geometry is possible while the moratorium runs: marker only"
+    },
+    {
+      "id": "tonawanda-coke",
+      "batch": "first five (confirmed by JC, 2026-12-03)",
+      "status": "paused",
+      "place": "former Tonawanda Coke, River Road, Town of Tonawanda, Erie County",
+      "naming_rule": "Every caption and note says 'Town of Tonawanda, Erie County'. No connection with the Tonawanda Seneca Nation.",
+      "jurisdiction": {
+        "state": "NY",
+        "county": "Erie",
+        "municipality": "Tonawanda",
+        "municipality_type": "town",
+        "lead_agency": "unknown (town planning board reviewing)"
+      },
+      "developer": [
+        {
+          "name": "Riverview Innovation & Technology Campus, Inc.",
+          "role": "NYISO load applicant",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        }
+      ],
+      "facts": [
+        {
+          "field": "NYISO load request",
+          "value": "Q1726 'Data & Technology Campus' 300 MW; IR 2025-01-31; POI Huntley–Packard 230 kV line 78 (National Grid); status 6, SIS approved; updated 2026-06-30. The workbook shows no 'on hold' status.",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        },
+        {
+          "field": "reported size",
+          "value": "about 500,000 sq ft on about 140 acres; investment up to $2 billion",
+          "confidence": "reported",
+          "source": "https://www.btpm.org/local/2026-06-04/residents-pack-meeting-to-oppose-proposed-data-center-at-tonawanda-coke-site"
+        }
+      ],
+      "events": [
+        {
+          "date": "2026-06-03",
+          "event": "Planning board tables the application until a revised site plan is submitted; developer had asked to pause SEQR and site-plan review pending NYISO and National Grid studies",
+          "confidence": "reported",
+          "source": "https://www.btpm.org/local/2026-06-03/data-center-project-at-former-tonawanda-coke-site-on-hold"
+        },
+        {
+          "date": "2026-08",
+          "event": "Town board adopts a one-year moratorium on data centres with peak demand of 20 MW or more (no new building-permit or site-plan applications)",
+          "confidence": "reported",
+          "source": "https://www.btpm.org/local/2026-08-04/tonawanda-town-board-passes-data-center-moratorium"
+        }
+      ],
+      "red_line_prospects": "DEC remediation site boundary for the coke works, as context and labelled as such (Stage 2c option 3); the site-plan drawings if the town published them",
+      "missing": [
+        "DEC site number and remediation record for the coke works",
+        "EPA record (Tonawanda Coke enforcement)",
+        "town planning-board minutes and the submitted site plan",
+        "moratorium local law text"
+      ],
+      "indigenous_context_preliminary": {
+        "boundary_intersects": false,
+        "nearest": "Tuscarora Nation Reservation, 17.0 km; Tonawanda Reservation 34.9 km (TIGER, 2026-12-03)",
+        "proposed_tier": "B or C (JC to decide)",
+        "nations_to_record": [
+          "Seneca Nation",
+          "Tonawanda Seneca Nation",
+          "Tuscarora Nation"
+        ],
+        "notes": "The site faces Grand Island. The Seneca Nation's 1993 claim to the Niagara River islands (the Tonawanda Band intervening for the islands only) was dismissed (W.D.N.Y. 2002; 2d Cir. 2004). A WAMC report of 9 Nov 2026 says the State has sued over restricted-fee parcels on Grand Island and in Buffalo and that the Seneca Nation's President issued a statement; the Nation's own words have not yet been read. Tier B needs the Nation's own published words.",
+        "sources": [
+          "https://law.justia.com/cases/federal/district-courts/FSupp2/206/448/2433133/",
+          "https://www.wamc.org/2026-11-09/new-york-state-like-buffalo-sues-to-strip-seneca-sovereignty-from-nation-owned-lands"
+        ]
+      },
+      "recommendation": "stand"
+    },
+    {
+      "id": "massena",
+      "batch": "removed from the public first batch (Tier A); replaced by kenwood-albany (JC, 2026-12-03)",
+      "status": "proposed",
+      "place": "182 and 194 County Route 45, former Reynolds / Alcoa East site (SBL 6.003-1-1.111)",
+      "jurisdiction": {
+        "state": "NY",
+        "county": "St. Lawrence",
+        "municipality": "Massena",
+        "municipality_type": "town",
+        "lead_agency": "Town of Massena Planning Board (application addressed to it; SEQR status to confirm)"
+      },
+      "developer": [
+        {
+          "name": "Massena Development LLC and New York Digital Investment Group (NYDIG)",
+          "role": "applicants",
+          "confidence": "record",
+          "source": "https://assets.nydig.com/files/FINAL_Massena_Data_Center__Site_Plan_Application.pdf"
+        },
+        {
+          "name": "North Country Data Center / North Country Data Center LLC",
+          "role": "NYISO load applicants",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        }
+      ],
+      "facts": [
+        {
+          "field": "site-plan application",
+          "value": "letter of intent to the Town of Massena Planning Board, 3 April 2026: an approximately 635 MW data-centre campus on three new lots (Lot 1 ~365 acres, Lot 2 ~109 acres, Lot 3 ~391 acres; ~865 acres) of a 1,375-acre site, with Alcoa retaining ~510 acres including the plant; zoned General Industrial with a Waterfront Revitalization District overlay",
+          "confidence": "record",
+          "source": "https://assets.nydig.com/files/FINAL_Massena_Data_Center__Site_Plan_Application.pdf"
+        },
+        {
+          "field": "buildings",
+          "value": "Building 1: 160 MW, footprint ~535,000 sq ft; Building 2: 160 MW, ~515,000 sq ft; Building 3: 128 MW, ~400,000 sq ft",
+          "confidence": "record",
+          "source": "https://assets.nydig.com/files/FINAL_Massena_Data_Center__Site_Plan_Application.pdf"
+        },
+        {
+          "field": "diesel generators",
+          "value": "112 + 112 + 92 = 316 Cat 3516C Tier IV",
+          "confidence": "record",
+          "source": "https://assets.nydig.com/files/FINAL_Massena_Data_Center__Site_Plan_Application.pdf"
+        },
+        {
+          "field": "water",
+          "value": "800 GPM / 2.7 MGD at peak (as stated), evaporative cooling drawn from the St. Lawrence River, peak April–October",
+          "confidence": "record",
+          "source": "https://assets.nydig.com/files/FINAL_Massena_Data_Center__Site_Plan_Application.pdf"
+        },
+        {
+          "field": "substations",
+          "value": "new 115/34.5 kV 435 MW substation; second 200 MW substation on Lot 3",
+          "confidence": "record",
+          "source": "https://assets.nydig.com/files/FINAL_Massena_Data_Center__Site_Plan_Application.pdf"
+        },
+        {
+          "field": "NYISO load requests",
+          "value": "Q0979 'North Country Data Center' 435 MW at Reynolds 115 kV (NYPA), status 12 under construction, updated 2026-07-31; Q1751 'Massena Development LLC Power Allocation' 200 MW at Haverstock (HW1/HW2 345 kV), status 4; Q1724 'Alcoa East Energy Allocation Project' 200 MW withdrawn",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        }
+      ],
+      "events": [
+        {
+          "date": "2026-04-03",
+          "event": "Site-plan application (letter of intent) to the Town of Massena Planning Board",
+          "confidence": "record",
+          "source": "https://assets.nydig.com/files/FINAL_Massena_Data_Center__Site_Plan_Application.pdf"
+        },
+        {
+          "date": "2026-05-22",
+          "event": "Mohawk Council of Akwesasne publishes its opposition to the proposed data centre at the former Alcoa East site",
+          "confidence": "record",
+          "source": "https://www.akwesasne.ca/news/posts/mca-opposes-proposed-data-center-development/"
+        },
+        {
+          "date": "2026-09",
+          "event": "Town board votes down a six-month data-centre moratorium; town officials say the project is not subject to EO 62",
+          "confidence": "reported",
+          "source": "https://www.wcax.com/2026/09/17/massena-town-board-votes-down-data-center-moratorium/"
+        },
+        {
+          "date": "2026-10-15",
+          "event": "Alcoa discloses a definitive agreement to sell the Massena East site (buyer not named), up to $315 million",
+          "confidence": "reported",
+          "source": "https://baxtel.com/news/alcoa-to-sell-idle-massena-east-smelter-site-for-up-to-315m-data-center-build"
+        }
+      ],
+      "red_line_prospects": "the application's Exhibit A site plans (lots), georeferenced in Stage 2d; dev build only",
+      "missing": [
+        "planning-board decision and SEQR determination",
+        "St. Lawrence County Planning Board review letter",
+        "EPA Reynolds Metals/Alcoa East Superfund record (to confirm the 0.5-mile statement)"
+      ],
+      "indigenous_context_preliminary": {
+        "boundary_intersects": true,
+        "crossing": "St. Regis Mohawk Reservation (TIGER federal AIR) 421 m from the model; 464 ha of it inside model + apron (provisional pin at the smelter; the application's lots surround the plant, so the crossing stands)",
+        "proposed_tier": "A (forced)",
+        "nations_to_record": [
+          "Saint Regis Mohawk Tribe",
+          "Mohawk Council of Akwesasne",
+          "Mohawk Nation Council of Chiefs"
+        ],
+        "statements_found": [
+          {
+            "body": "Mohawk Council of Akwesasne",
+            "title": "MCA opposes proposed data center development at former Alcoa East site",
+            "date": "2026-05-22",
+            "source": "https://www.akwesasne.ca/news/posts/mca-opposes-proposed-data-center-development/"
+          }
+        ],
+        "notes": "No Saint Regis Mohawk Tribe or Mohawk Nation Council of Chiefs statement on the project found yet. Institutional facts (natural resource trustee; co-plaintiff in the 2013 Alcoa/Reynolds case) to be cited in Stage 2.",
+        "release": "DEV_ONLY until contact_status = agreed"
+      },
+      "recommendation": "replaced (JC, 2026-12-03); dev-only Tier A build undecided"
+    },
+    {
+      "id": "ilion-remington",
+      "batch": "first five (confirmed by JC, 2026-12-03)",
+      "status": "proposed",
+      "place": "former Remington Arms factory, 14 Hoefler Avenue, Village of Ilion (Town of German Flatts)",
+      "jurisdiction": {
+        "state": "NY",
+        "county": "Herkimer",
+        "municipality": "Ilion",
+        "municipality_type": "village",
+        "lead_agency": "unknown"
+      },
+      "developer": [
+        {
+          "name": "Turin Hoefler Avenue LLC",
+          "role": "owner; Brownfield Cleanup Program requestor",
+          "confidence": "record",
+          "source": "https://extapps.dec.ny.gov/data/DecDocs/C622036E/Application.BCP.C622036E.2026-01-12.BCP%20Application.pdf"
+        },
+        {
+          "name": "Turin Management LLC",
+          "role": "NYISO load applicant",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        }
+      ],
+      "facts": [
+        {
+          "field": "BCP applications",
+          "value": "five sites, C622036A–E, applications first filed 2025-11-06 and revised 2026-01-12",
+          "confidence": "record",
+          "source": "https://extapps.dec.ny.gov/data/DecDocs/C622036E/Application.BCP.C622036E.2026-01-12.BCP%20Application.pdf"
+        },
+        {
+          "field": "Site E",
+          "value": "6.109 acres (survey); anticipated use: commercial, 'a 250,000 ft2 (est.) datacenter'",
+          "confidence": "record",
+          "source": "https://extapps.dec.ny.gov/data/DecDocs/C622036E/Application.BCP.C622036E.2026-01-12.BCP%20Application.pdf"
+        },
+        {
+          "field": "NYISO load requests",
+          "value": "Q1735 'Remington Factory Redevelopment' 100 MW at Ilion Municipal 115 kV (IMEU), status 5; Q1740 'Incremental Load Request' 400 MW at 345 kV (EDIC–Fraser; Marcy–Coopers Corners), status 5",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        },
+        {
+          "field": "reported size",
+          "value": "200 MW; two 250,000 sq ft data halls either side of a 4-acre substation; 32-acre site",
+          "confidence": "reported",
+          "source": "https://www.datacenterdynamics.com/en/news/former-remington-gun-factory-in-new-york-set-to-become-200mw-data-center/"
+        }
+      ],
+      "events": [
+        {
+          "date": "2026-04-01",
+          "event": "DEC Environmental Notice Bulletin: BCP applications from Turin Hoefler Avenue LLC for sites C622036A–E (notice listed; page behind a bot check, not read)",
+          "confidence": "record",
+          "source": "https://dec.ny.gov/news/environmental-notice-bulletin/2026-04-01/public-notice/town-of-german-flatts-and-village-of-ilion-brownfield-cleanup-program-bcp-applications-from-turn-hoefler-avenue-llc-for-site-id-s-c622036a-c622036b-c622036c-c622036d-c622036e"
+        },
+        {
+          "date": "2026-09",
+          "event": "Owner says no data centre is confirmed (data centre and manufacturing being explored); village board tables a moratorium vote",
+          "confidence": "reported",
+          "source": "https://spectrumlocalnews.com/nys/binghamton/politics/2026/09/29/ilion-data-center-moratorium-vote-tabled"
+        }
+      ],
+      "red_line_prospects": "the five BCP site boundaries (survey figures in the applications; DEC remediation parcels once enrolled), labelled 'remediation site boundary', never 'application boundary'",
+      "missing": [
+        "BCP acceptance or Brownfield Cleanup Agreements",
+        "Sites A–D anticipated uses (C and D reported as data centre and substation)",
+        "village planning or zoning application",
+        "moratorium outcome"
+      ],
+      "indigenous_context_preliminary": {
+        "boundary_intersects": false,
+        "nearest": "Oneida Indian Nation Reservation, 31.3 km (TIGER, 2026-12-03)",
+        "proposed_tier": "C (JC to confirm)",
+        "nations_to_record": [
+          "Mohawk (to identify which bodies speak for Mohawk Valley history: e.g. Mohawk Nation Council of Chiefs, Saint Regis Mohawk Tribe, Kanatsiohareke)",
+          "Oneida Indian Nation"
+        ],
+        "notes": "No Nation statement on this site found. Sources for the land-history note to be found from the Nations' own publications."
+      },
+      "recommendation": "stand, with the caveat that the owner says no data centre is confirmed"
+    },
+    {
+      "id": "kenwood-albany",
+      "batch": "first five (confirmed by JC, 2026-12-03; replaces massena)",
+      "status": "proposed",
+      "place": "former Kenwood Academy / convent campus, South Pearl Street, South End, City of Albany",
+      "jurisdiction": {
+        "state": "NY",
+        "county": "Albany",
+        "municipality": "Albany",
+        "municipality_type": "city",
+        "lead_agency": "unknown"
+      },
+      "developer": [
+        {
+          "name": "EKG Group LLC",
+          "role": "NYISO load applicant",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        },
+        {
+          "name": "Guild Ventures (EKG Group subsidiary)",
+          "role": "developer and owner, as reported",
+          "confidence": "reported",
+          "source": "https://www.wamc.org/news/2026-08-06/kenwood-data-center-albany-community-meeting"
+        }
+      ],
+      "facts": [
+        {
+          "field": "NYISO load request",
+          "value": "Q1754 'Kenwood Tech Center' 180 MW; IR 2025-11-11; Albany–Bethlehem 115 kV line #18 (National Grid); status 4, SIS pending; updated 2026-01-31",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        },
+        {
+          "field": "reported scheme",
+          "value": "76-acre campus zoned for mixed use; a 250,000 sq ft air-cooled data centre with research, light manufacturing and about 300 apartments; at least two zoning revisions needed; online target December 2028",
+          "confidence": "reported",
+          "source": "https://www.wamc.org/news/2026-06-03/albany-data-center-regulations-advance"
+        }
+      ],
+      "events": [
+        {
+          "date": "2026-06",
+          "event": "City data-centre regulations advance",
+          "confidence": "reported",
+          "source": "https://www.wamc.org/news/2026-06-03/albany-data-center-regulations-advance"
+        },
+        {
+          "date": "2026-07",
+          "event": "Common Council supports the statewide pause, 13–0",
+          "confidence": "reported",
+          "source": "https://www.wamc.org/news/2026-07-07/albany-council-supports-statewide-data-center-construction-pause"
+        },
+        {
+          "date": "2026-08-05",
+          "event": "Developer's community meeting",
+          "confidence": "reported",
+          "source": "https://www.wamc.org/news/2026-08-06/kenwood-data-center-albany-community-meeting"
+        },
+        {
+          "date": "2026-11-02",
+          "event": "Common Council resolution on data centres under the zoning code (reported variously as a prohibition or as noting that zoning does not allow them: read the text)",
+          "confidence": "reported",
+          "source": "https://www.govtech.com/artificial-intelligence/albany-n-y-reaches-tax-deal-with-data-center-developer"
+        }
+      ],
+      "red_line_prospects": "tax parcels of the campus (Albany County: check public parcel footprint); no application boundary found",
+      "missing": [
+        "any filed application or rezoning petition",
+        "the 2 Nov 2026 resolution text",
+        "SEQR status",
+        "exact campus parcels"
+      ],
+      "indigenous_context_preliminary": {
+        "boundary_intersects": false,
+        "nearest": "Schaghticoke (state) Reservation, Connecticut, 104.5 km (TIGER, 2026-12-03; provisional pin on the campus drive, 42.6283, -73.7720)",
+        "proposed_tier": "C (JC to decide)",
+        "nations_to_record": [
+          "Stockbridge-Munsee Community, Band of Mohican Indians (to confirm from the Nation's own published history)"
+        ],
+        "notes": "Albany lies in Mohican homeland; the Nation's own published history is to be found and quoted before any note is written."
+      },
+      "recommendation": "stand (confirmed by JC); early: no application found"
+    }
+  ],
+  "held": [
+    {
+      "id": "stamp-alabama",
+      "status": "deferred",
+      "county": "Genesee",
+      "reason": "Borders the Tonawanda Seneca Nation's Reservation Territory and is in active litigation; deferred by JC. Not fetched, baked or modelled."
+    },
+    {
+      "id": "somerset-lake-mariner",
+      "status": "operational and expanding",
+      "county": "Niagara",
+      "municipality": "Somerset (town)",
+      "facts": [
+        {
+          "value": "NYISO Q849 'Somerset Load' 250 MW in service; Q1670 'Lake Mariner Data II' 250 MW status 6; Q1732 TeraWulf Brookings LLC 'Wulf Compute Data Center II' 250 MW status 6; all at Kintigh 345 kV",
+          "confidence": "record",
+          "source": "nyiso_queue"
+        }
+      ],
+      "why_held": "an operating campus, not a proposal; useful as context or a later batch"
+    },
+    {
+      "id": "syracuse-south-state",
+      "status": "unverified",
+      "county": "Onondaga",
+      "facts": [
+        {
+          "value": "Stream Data Centers, 'Syracuse South State Street', proposed, unsized: tracker listing only; no record, news or NYISO entry found",
+          "confidence": "unverified",
+          "source": "https://morethanjustparks.com/data-center-tracker/stream-data-centers-syracuse-south-state-street-ny--51ee328a-7624-422b-b38e-054c8d129239"
+        }
+      ],
+      "why_held": "no evidence it exists beyond a tracker; drop unless a record appears"
+    }
+  ],
+  "other_leads_from_the_queue": [
+    {
+      "lead": "Greenidge (Dresden, Yates County): Q0776 60 MW status 7; Q1725 200 MW data centre status 6",
+      "kind": "related infrastructure (gas plant with crypto mining)",
+      "confidence": "record",
+      "source": "nyiso_queue"
+    },
+    {
+      "lead": "St. Lawrence County cluster: Arconic 'Arsenal Data Site' Q1728/1729/1730 (233, 233, 467 MW); ZeroC Q1213 200 MW (status 10) and Q1731 300 MW; St. Lawrence Infrastructure Q1742 860 MW and Q1743 1,935 MW (Moses–Massena 230 kV); American Data Center Partners 'Pontoon Bridge Road' Q1745 250 MW; Sabey Q1315 120 MW",
+      "kind": "data centres near Massena",
+      "confidence": "record",
+      "source": "nyiso_queue",
+      "note": "Several connect at Haverstock or Moses near Akwesasne: run the boundary test before considering any of them."
+    },
+    {
+      "lead": "Niagara County: Niagara Digital Campus Q1681 140 MW (status 9); North East Data Q1741 500 MW; Globe DH Q1747–1749 (3 × 192 MW); Digihost Q1465 50.2 MW in service",
+      "kind": "data centres / crypto, context for Lockport and Niagara Falls",
+      "confidence": "record",
+      "source": "nyiso_queue",
+      "note": "Tuscarora Nation Reservation is in Niagara County: boundary test needed."
+    },
+    {
+      "lead": "Al Tech Steel Site, Advance Albany County Alliance, Q1750 60 MW",
+      "kind": "former steel works",
+      "confidence": "record",
+      "source": "nyiso_queue"
+    },
+    {
+      "lead": "Broome County Tech Park, The Agency, Q1752 250 MW",
+      "kind": "tech park",
+      "confidence": "record",
+      "source": "nyiso_queue"
+    },
+    {
+      "lead": "Griffiss Park Triangle Development, Q1737 66 MW (Oneida County)",
+      "kind": "former air base",
+      "confidence": "record",
+      "source": "nyiso_queue"
+    },
+    {
+      "lead": "Olean Digital Data Center Q1723 300 MW (Cattaraugus): withdrawn",
+      "kind": "withdrawn",
+      "confidence": "record",
+      "source": "nyiso_queue"
+    }
+  ],
+  "not_searched_yet": [
+    "EIA-860 / 860M retired generators crossed with the queue (Stage 3 data)",
+    "IDA resolutions (Tompkins, OCIDA, Erie, St Lawrence, Herkimer)",
+    "DEC ENB SEQR notices (site blocks automated access: manual check by JC or a browser session)",
+    "PSC DMM filings"
+  ],
+  "decision": {
+    "date": "2026-12-03",
+    "by": "JC",
+    "first_five": [
+      "cayuga-lansing",
+      "lysander",
+      "tonawanda-coke",
+      "ilion-remington",
+      "kenwood-albany"
+    ],
+    "replaced": {
+      "massena": "Tier A by the boundary test; leaves the public first batch, replaced by kenwood-albany"
+    }
+  }
+}

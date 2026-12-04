@@ -9,7 +9,8 @@ This toolkit uses open data sets and traditions of landscape visualisation in da
 
 - **3D-printable models.** These are multi-colour terrain models showing rivers,
   power lines and substations, old mines and bings (spoil heaps), homes and
-  schools. In Scotland the terrain comes from Scottish Government LiDAR. The
+  schools. In Scotland the terrain comes from Scottish Government LiDAR; in
+  New York (in development) from the USGS 3D Elevation Program. The
   models show the land as it is: they do not model the proposed buildings,
   whose size and shape are rarely published precisely enough.
 - **Digital artefacts.** These are rotating GIFs, landscape images, cross-sections and
@@ -21,7 +22,9 @@ exaggeration, because these are used as evidence.
 
 > **Status: early development (Phase 4 of 7).** The browser app and the Python
 > command-line tool both build multi-colour print files, captioned images and
-> offline 3D viewers, for 27 curated sites or any area you draw. The scale card, info pack and
+> offline 3D viewers, for 27 curated Scottish sites or any area you draw.
+> Five New York sites are in development: they appear only with `?dev=1` and
+> are not public until the release gate below is clear. The scale card, info pack and
 > beginners' guides are still to come. See [PLAN.md](PLAN.md).
 
 ## For organisers
@@ -83,6 +86,15 @@ surveys take priority). Any gaps are filled from Copernicus 30 m, and the
 manifest records how much. `--elevation copernicus` or `--elevation srtm`
 uses the coarser global sources instead.
 
+In New York the terrain comes from the USGS 3D Elevation Program Seamless 1 m
+DEM (S1M, public domain), read at 2 m, with gaps filled from Copernicus. Units
+on screen, in captions and on the engraved base follow the region: feet,
+miles and acres first with metric in brackets, and dates as "December 2, 2026".
+The New York bundles also carry an aerial-photograph drape from the USDA
+National Agriculture Imagery Program (NAIP, public domain, 0.6 m; screen
+only, never printed), NLCD land cover and tree canopy, USGS hydrography, EPA
+TRI and NEI records, EIA-860 power plants and USGS SGMC bedrock (1:250,000).
+
 | Preset | Filament slots |
 |---|---|
 | `power-and-place` (default) | Land · Water · Power, roads and rail · Buildings |
@@ -118,6 +130,19 @@ Curated site data is CC BY 4.0. The source code is GPL-3.0-or-later
 [CC BY-NC-SA 4.0](LICENCE-CC-BY-NC-SA-4.0.txt): this is a non-commercial
 research and educational project (University of Glasgow, UK; Cornell University, USA). See the terms of use at the top of
 [DATA_LICENCES.md](DATA_LICENCES.md).
+
+### New York: the release gate
+
+```bash
+python tools/release_gate.py      # lists what is still open; exits 1 until it is clear
+```
+
+Nothing from New York goes public until the gate is clear: every US licence
+still **to verify**, the US legal basis for planning material (still a draft
+in DATA_LICENCES.md), every site still behind `dev_only`, and every site whose
+Indigenous record does not meet its tier. JC signs items off in
+`data/release_signoffs.json`; Indigenous items clear only from the site record.
+The bake refuses a New York site that is not `dev_only` while its items are open.
 
 ## Credits
 

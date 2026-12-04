@@ -15,6 +15,7 @@ export const MODULES = {
   'hl/urlstate': 'js/urlstate.js',
   'hl/studio': 'js/scene/studio.js',
   'hl/caption': 'js/scene/caption.js',
+  'hl/spelling': 'js/spelling.js',
   'hl/turntable': 'js/scene/turntable.js',
   'hl/props': 'js/scene/props.js',
   'hl/props-math': 'js/scene/props-math.js',
@@ -29,6 +30,8 @@ export const MODULES = {
   'hl/pollution-pins': 'js/scene/pollution-pins.js',
   'hl/pollution-pins-math': 'js/scene/pollution-pins-math.js',
   'hl/emissions-drape': 'js/scene/emissions-drape.js',
+  'hl/record-pins': 'js/scene/record-pins.js',
+  'hl/record-pins-math': 'js/scene/record-pins-math.js',
   'hl/emissions-drape-math': 'js/scene/emissions-drape-math.js',
   'hl/subsurface-info': 'js/scene/subsurface-info.js',
   'hl/extras': 'js/scene/extras.js',
@@ -44,9 +47,11 @@ export const MODULES = {
   'hl/apron-math': 'js/scene/apron-math.js',
   'hl/datacentre': 'js/scene/datacentre.js',
   'hl/datacentre-math': 'js/scene/datacentre-math.js',
+  'hl/nlcd-drape': 'js/scene/nlcd-drape.js',
   'hl/pointcloud': 'js/scene/pointcloud.js',
   'hl/pointcloud-math': 'js/scene/pointcloud-math.js',
   'hl/geo': 'js/geo.js',
+  'hl/region': 'js/region.js',
   gifenc: 'vendor/gifenc.js',
 };
 const KEY_OF = Object.fromEntries(Object.entries(MODULES).map(([k, p]) => [p, k]));
@@ -73,7 +78,7 @@ export function rewrite(text, from) {
 }
 
 export async function buildViewer({ model, legend, colours, printColours, caption, sub, drape, drapeKind = null, zExag, slug, alt, seed = null, view = null,
-  props = null, subsurface = null, water = null, pollution = null, context = null, text = {}, relief = null, datacentre = null }) {
+  props = null, subsurface = null, water = null, pollution = null, records = null, context = null, text = {}, relief = null, datacentre = null }) {
   // Pack every non-empty layer into one gzipped buffer.
   const parts = [], layout = {}, ids = [];
   let offset = 0;
@@ -110,6 +115,8 @@ export async function buildViewer({ model, legend, colours, printColours, captio
   if (water) add('water', new TextEncoder().encode(JSON.stringify(water)), 'json');
   // the pollution layers (screen only): the bundle's pollution section, the layer rows and the NAEI class breaks
   if (pollution) add('pollution', new TextEncoder().encode(JSON.stringify(pollution)), 'json');
+  // New York record pins (screen only): data/sections.js usRecords
+  if (records) add('records', new TextEncoder().encode(JSON.stringify(records)), 'json');
   // the context apron (screen only): the bundle's context section, with the model bbox it is framed on
   if (context) add('context', new TextEncoder().encode(JSON.stringify(context)), 'json');
   // the proposed data centre (screen only): the plan as the web app made it

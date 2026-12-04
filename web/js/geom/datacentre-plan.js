@@ -4,7 +4,7 @@
 // so it is not packed into the offline viewer: the viewer receives the plan.
 import { extrude, concat, clipRing, MM } from './model.js';
 import { pointInPolygon, polygonsOf, ringArea } from '../geo.js';
-import { DASH_M, GAP_M, EXTENT_GAP_M, EXTENT_STEP_M, lineStyle, groundUnder, placeExtents, labelPoint } from '../scene/datacentre-math.js';
+import { DASH_M, GAP_M, EXTENT_GAP_M, EXTENT_STEP_M, lineStyle, groundUnder, placeExtents, labelPoint, heightOf, areaM2Of } from '../scene/datacentre-math.js';
 
 // Polygons ([outer, ...holes] of [x, y] mm) for a lon/lat geometry, clipped to
 // the plate inside the terrain-only edge margin (as the OSM buildings are).
@@ -31,12 +31,14 @@ export function planDatacentre(massing, grid, zAt, { buildingExag = 1 } = {}) {
   const items = [], zones = [], notes = [];
   let outside = 0;
   for (const b of massing?.buildings || []) {
-    if (!Number.isFinite(b.height_m) || !b.geometry) continue;
+    const H = heightOf(b);
+    if (H.m == null || !b.geometry) continue;
     const polys = polysMm(b.geometry, grid);
     if (!polys.length) { outside++; continue; }
     const g = groundUnder(polys, zAt, step);
-    items.push({ name: b.name, kind: 'building', evidence: b.evidence, style: lineStyle(b.evidence), heightM: b.height_m,
-      polys, ...g, top: g.level + b.height_m * buildingExag * mmPerM, source: b.source, basis: b.height_basis });
+    items.push({ name: b.name, kind: 'building', evidence: b.evidence, style: lineStyle(b.evidence), heightM: H.m,
+      ...(H.ft != null ? { heightFt: H.ft } : {}),
+      polys, ...g, top: g.level + H.m * buildingExag * mmPerM, source: b.source, basis: b.height_basis });
   }
   for (const z of massing?.zones || []) {
     if (!z.geometry) continue;
@@ -44,18 +46,20 @@ export function planDatacentre(massing, grid, zAt, { buildingExag = 1 } = {}) {
     if (!polys.length) continue;
     let best = polys[0];
     for (const p of polys) if (Math.abs(ringArea(p[0])) > Math.abs(ringArea(best[0]))) best = p;
-    zones.push({ name: z.name, evidence: z.evidence, style: lineStyle(z.evidence), heightM: z.height_m ?? null, polys, centre: labelPoint(best) });
+    zones.push({ name: z.name, evidence: z.evidence, style: lineStyle(z.evidence), heightM: heightOf(z).m, polys, centre: labelPoint(best) });
   }
   const e = massing?.extent;
-  if (e && !items.length && massing.red_line?.geometry && Number.isFinite(e.area_m2) && Number.isFinite(e.height_m)) {
+  const eH = heightOf(e), eA = areaM2Of(e);
+  if (e && !items.length && massing.red_line?.geometry && eA != null && eH.m != null) {
     const red = polysMm(massing.red_line.geometry, grid);
-    const placed = placeExtents(red, { areaMm2: e.area_m2 * mmPerM * mmPerM, count: e.count || 1, gapMm: EXTENT_GAP_M * mmPerM, stepMm: EXTENT_STEP_M * mmPerM }, zAt);
+    const placed = placeExtents(red, { areaMm2: eA * mmPerM * mmPerM, count: e.count || 1, gapMm: EXTENT_GAP_M * mmPerM, stepMm: EXTENT_STEP_M * mmPerM }, zAt);
     if (!placed.length) notes.push('the stated footprint does not fit inside the red line on the model');
     placed.forEach((p, i) => {
       const polys = [[p.ring]];
       const g = groundUnder(polys, zAt, step);
-      items.push({ name: placed.length > 1 ? `extent ${i + 1}` : 'extent', kind: 'extent', evidence: 'indicative', style: 'dashed', heightM: e.height_m,
-        polys, ...g, top: g.level + e.height_m * buildingExag * mmPerM, source: e.source, basis: e.quote });
+      items.push({ name: placed.length > 1 ? `extent ${i + 1}` : 'extent', kind: 'extent', evidence: 'indicative', style: 'dashed', heightM: eH.m,
+        ...(eH.ft != null ? { heightFt: eH.ft } : {}),
+        polys, ...g, top: g.level + eH.m * buildingExag * mmPerM, source: e.source, basis: e.quote });
     });
   }
   return { items, zones, notes, outside, mmPerM, dashMm: DASH_M * mmPerM, gapMm: GAP_M * mmPerM };

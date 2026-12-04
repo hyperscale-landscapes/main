@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "hyperscale-landscapes/site-bundle@4",
-  "title": "Curated-site bundle (gzipped JSON), schema @4",
-  "description": "Written by pipeline/hyperscale_landscapes/bake.py. @2 and @3 bundles (no props, subsurface or context) remain valid input: the web app reads osm and elevation and treats the other sections as optional.",
+  "$id": "hyperscale-landscapes/site-bundle@7",
+  "title": "Curated-site bundle (gzipped JSON), schema @7",
+  "description": "Written by pipeline/hyperscale_landscapes/bake.py. Earlier bundles (@2-@6) remain valid input: the web app reads osm and elevation and treats the other sections as optional. @5 adds water, @6 pollution, @7 region and the New York sections (landcover, imagery, indigenous). A bundle without region is Scottish (GB-SCT).",
   "type": "object",
   "required": [
     "schema",
@@ -16,7 +16,10 @@
       "enum": [
         "hyperscale-landscapes/site-bundle@2",
         "hyperscale-landscapes/site-bundle@3",
-        "hyperscale-landscapes/site-bundle@4"
+        "hyperscale-landscapes/site-bundle@4",
+        "hyperscale-landscapes/site-bundle@5",
+        "hyperscale-landscapes/site-bundle@6",
+        "hyperscale-landscapes/site-bundle@7"
       ]
     },
     "site": {
@@ -187,7 +190,8 @@
           "description": "units: distinct BGS units; sides.{south,east,north,west}: m (metres along), bedrock/superficial/artificial/mass_movement (index into units, -1 none), shallow_coal (0/1)"
         },
         "nonCommercial": {
-          "const": true
+          "type": "boolean",
+          "description": "true for BGS 1:50 000 (Scotland); false for USGS SGMC (New York, public domain)"
         },
         "attribution": {
           "type": "string"
@@ -214,7 +218,10 @@
         "power": {
           "type": "object",
           "description": "pylons, poles (x, y m; height with its source; bearing) and overhead lines outside the model area, by the props section's rules; supports inside the model are in props",
-          "required": ["supports", "lines"]
+          "required": [
+            "supports",
+            "lines"
+          ]
         },
         "label": {
           "const": "CONTEXT"
@@ -263,6 +270,41 @@
           "description": "data/overpass/context.ql over the padded area, stripped to geometry and the tags the app uses (context.KEEP_TAGS), coordinates to 5 decimals. Features wholly inside the model bbox are left out (the bundle's osm has them)."
         }
       }
+    },
+    "region": {
+      "enum": [
+        "GB-SCT",
+        "US-NY"
+      ],
+      "description": "@7: the region switch (units, dates, credits). Absent means GB-SCT."
+    },
+    "dev_only": {
+      "type": "boolean",
+      "description": "@7: listed only with ?dev=1 (New York sites until the release gate)"
+    },
+    "water": {
+      "type": "object",
+      "description": "@5 Scotland: supply_catchments and surface_water. @7 New York: hydrography (USGS NHD)."
+    },
+    "pollution": {
+      "type": "object",
+      "description": "@6 Scotland: spri (REPORTED) and naei (MODELLED). @7 New York: tri (REPORTED), nei (REPORTED, points), eia860 (INVENTORY). Evidence classes are kept apart."
+    },
+    "landcover": {
+      "type": "object",
+      "description": "@7 New York: NLCD land cover and tree canopy on a 30 m app grid (MODELLED)."
+    },
+    "imagery": {
+      "type": "object",
+      "description": "@7 New York: naip, an RGB JPEG (base64 in data), north up, rows linear in latitude."
+    },
+    "indigenous": {
+      "type": "object",
+      "description": "@7 New York: the public view of the Indigenous-lands boundary test (no contact log)."
+    },
+    "not_baked": {
+      "type": "object",
+      "description": "@7: sections held back and why (e.g. FEMA flood blocked; sources whose licence is still to verify)."
     }
   }
 }

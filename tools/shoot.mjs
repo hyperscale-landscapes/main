@@ -5,8 +5,10 @@
 //   node tools/shoot.mjs                       # south-gyle and auchtertool-cato, field
 //   node tools/shoot.mjs --style field
 //   node tools/shoot.mjs --sites plean --label step1
+//   node tools/shoot.mjs --sites lysander --dev --ctx energy --out docs/reference/us
 //
-// For each site it serves web/, opens ?site=<id>&style=<style>&az=313&el=35,
+// For each site it serves web/, opens its region's page (scotland/ or
+// new-york/) with ?site=<id>&style=<style>&az=313&el=35,
 // selects the land-cover surface, waits for the model, and saves the 3D view
 // at 2x to output/shots/<site>-<style>[-<label>].png. Rendering uses
 // SwiftShader (software GL), so shots are repeatable on any machine.
@@ -18,14 +20,18 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const WEB = path.join(ROOT, 'web'), OUT = path.join(ROOT, 'output', 'shots');
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : d; };
+const WEB = path.join(ROOT, 'web'), OUT = path.resolve(ROOT, opt('out', path.join('output', 'shots')));
+const CTX = opt('ctx', ''), DEV = args.includes('--dev');     // a context view (urlstate.js CONTEXT_VIEWS); dev-only sites
 const SITES = opt('sites', 'south-gyle,auchtertool-cato').split(',');
 const STYLE = opt('style', 'guthrie'), LABEL = opt('label', ''), AZ = opt('az', '313'), EL = opt('el', '35');
 const SURFACE = opt('surface', 'landcover');
 const HIDE = opt('hide', '').split(',').filter(Boolean);   // layer ids to switch off, e.g. buildings
 const EVAL = opt('eval', '');
+// each region has its own page (web/scotland/, web/new-york/)
+const PAGE_OF = { 'GB-SCT': 'scotland/', 'US-NY': 'new-york/' };
+const REGION_OF = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/sites/index.json'), 'utf8')).sites.map(s => [s.id, s.region || 'GB-SCT']));
 const WALLS = args.includes('--walls');                    // also save the unfolded-walls export (SVG + PNG)
 const UPLOAD = opt('upload', '');                          // a boundary file (GeoJSON) to upload, as a user would                              // debugging: JS run in the page before the grab
 const CHROME = opt('chrome', process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
@@ -112,11 +118,11 @@ fs.mkdirSync(OUT, { recursive: true });
 await send('Page.enable');
 try {
   for (const site of SITES) {
-    const url = `${base}/?site=${encodeURIComponent(site)}&style=${STYLE}&az=${AZ}&el=${EL}`;
+    const url = `${base}/${PAGE_OF[REGION_OF[site]] || 'scotland/'}?site=${encodeURIComponent(site)}&style=${STYLE}&az=${AZ}&el=${EL}${CTX ? `&ctx=${encodeURIComponent(CTX)}` : ''}${DEV ? '&dev=1' : ''}`;
     await send('Page.navigate', { url });
     await sleep(1500);
     const r = await evaluate(CAPTURE(SURFACE, HIDE, EVAL, UPLOAD && { name: path.basename(UPLOAD), text: fs.readFileSync(UPLOAD, 'utf8') }));
-    const file = path.join(OUT, `${site}-${STYLE}${LABEL ? `-${LABEL}` : ''}.png`);
+    const file = path.join(OUT, `${site}-${STYLE}${CTX ? `-${CTX.replace(',', '+')}` : ''}${LABEL ? `-${LABEL}` : ''}.png`);
     fs.writeFileSync(file, Buffer.from(r.png.split(',')[1], 'base64'));
     console.log(`${path.relative(ROOT, file)}  ${r.w}×${r.h}  ${r.look}  az ${r.angles.az.toFixed(0)} el ${r.angles.el.toFixed(0)}  (${r.status})`);
     if (r.info) console.log(`  ${r.info}`);

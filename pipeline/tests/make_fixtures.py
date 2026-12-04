@@ -1,6 +1,7 @@
 """Regenerate the offline fixture cache (needs network).
 
-    python tests/make_fixtures.py
+    python tests/make_fixtures.py         # Scotland (FIXTURE_BBOX, SRTM)
+    python tests/make_fixtures.py --us    # New York (US_FIXTURE_BBOX, 3DEP)
 
 Writes provider caches for FIXTURE_BBOX into tests/fixtures/cache/, keeping
 only the small bbox-keyed result files (not whole DEM tiles or GSHHG).
@@ -12,7 +13,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-from conftest import FIXTURE_BBOX  # noqa: E402
+from conftest import FIXTURE_BBOX, US_FIXTURE_BBOX  # noqa: E402
 
 from hyperscale_landscapes.pipeline import BuildOptions, build  # noqa: E402
 from hyperscale_landscapes.providers import default_cache_dir  # noqa: E402
@@ -23,16 +24,17 @@ def _keys(bb):
     return k4, k5
 
 
-def main():
+def main(us: bool = False):
     # Use the shared user cache so large inputs (DEM tiles, GSHHG) are reused,
     # then copy only the small files keyed to the fixture bbox.
+    bbox, elevation, name = (US_FIXTURE_BBOX, "auto", "cache_us") if us else (FIXTURE_BBOX, "srtm", "cache")
     cache = default_cache_dir()
     with tempfile.TemporaryDirectory() as tmp:
-        build(BuildOptions(**FIXTURE_BBOX, elevation="srtm", cache_dir=str(cache),
+        build(BuildOptions(**bbox, elevation=elevation, cache_dir=str(cache),
                            out_dir=str(Path(tmp) / "out")))
-    dst = HERE / "fixtures" / "cache"
+    dst = HERE / "fixtures" / name
     shutil.rmtree(dst, ignore_errors=True)
-    keys = _keys(FIXTURE_BBOX)
+    keys = _keys(bbox)
     for f in cache.rglob("*"):
         if f.is_file() and any(k in f.name for k in keys):
             rel = f.relative_to(cache)
@@ -45,4 +47,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(us="--us" in sys.argv[1:])

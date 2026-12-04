@@ -2,6 +2,7 @@
 // place search (Nominatim), and typed corners for keyboard users.
 import { BASEMAP, NOMINATIM } from './config.js';
 import { allCoords, bboxOfCoords } from './geo.js';
+import { region } from './region.js';
 
 const L = window.L;
 
@@ -83,9 +84,11 @@ export function createPicker(el, { onBBox, onSection = () => {}, onBoundary = ()
     return true;
   }
 
-  async function search(q) {
-    const url = `${NOMINATIM}?format=jsonv2&limit=5&countrycodes=gb&q=${encodeURIComponent(q)}`;
-    const r = await fetch(url, { headers: { 'Accept-Language': 'en-GB' } });
+  // Place search within a region's country (Nominatim countrycodes).
+  async function search(q, code) {
+    const R = region(code);
+    const url = `${NOMINATIM}?format=jsonv2&limit=5&countrycodes=${R.countrycodes}&q=${encodeURIComponent(q)}`;
+    const r = await fetch(url, { headers: { 'Accept-Language': R.locale } });
     if (!r.ok) throw new Error(`Search failed (${r.status})`);
     return (await r.json()).map(p => ({ name: p.display_name, lat: +p.lat, lon: +p.lon }));
   }
@@ -102,5 +105,8 @@ export function createPicker(el, { onBBox, onSection = () => {}, onBoundary = ()
       .addTo(map).bindTooltip(label);
   }
 
-  return { map, showBBox, showPin, showSection, setMode, finishPolygon, search, goTo, get mode() { return mode; } };
+  // The map's start view for a region.
+  function startAt(code) { const s = region(code).start; map.setView([s.lat, s.lon], s.zoom); }
+
+  return { map, showBBox, showPin, showSection, setMode, finishPolygon, search, goTo, startAt, get mode() { return mode; } };
 }
