@@ -78,7 +78,7 @@ export function rewrite(text, from) {
 }
 
 export async function buildViewer({ model, legend, colours, printColours, caption, sub, drape, drapeKind = null, zExag, slug, alt, seed = null, view = null,
-  props = null, subsurface = null, water = null, pollution = null, context = null, text = {}, relief = null, datacentre = null }) {
+  props = null, subsurface = null, water = null, pollution = null, records = null, context = null, text = {}, relief = null, datacentre = null }) {
   // Pack every non-empty layer into one gzipped buffer.
   const parts = [], layout = {}, ids = [];
   let offset = 0;
@@ -115,6 +115,8 @@ export async function buildViewer({ model, legend, colours, printColours, captio
   if (water) add('water', new TextEncoder().encode(JSON.stringify(water)), 'json');
   // the pollution layers (screen only): the bundle's pollution section, the layer rows and the NAEI class breaks
   if (pollution) add('pollution', new TextEncoder().encode(JSON.stringify(pollution)), 'json');
+  // New York record pins (screen only): data/sections.js usRecords
+  if (records) add('records', new TextEncoder().encode(JSON.stringify(records)), 'json');
   // the context apron (screen only): the bundle's context section, with the model bbox it is framed on
   if (context) add('context', new TextEncoder().encode(JSON.stringify(context)), 'json');
   // the proposed data centre (screen only): the plan as the web app made it

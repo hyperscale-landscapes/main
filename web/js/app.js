@@ -5,7 +5,7 @@ import { setGeologyText, GEOLOGY_TEXT_KEYS } from './export/walls.js';
 import { CELL_MM, LIMITS, MAX_COLS } from './config.js';
 import { allCoords, bboxOfCoords, bboxSizeKm, polygonsOf } from './geo.js';
 import { createPicker } from './picker.js';
-import { scotWater as bundleWater, scotPollution as bundlePollution } from './data/sections.js';
+import { scotWater as bundleWater, scotPollution as bundlePollution, usRecords } from './data/sections.js';
 import { REGIONS, DEFAULT_REGION, region as regionInfo, regionOf, formatDate, formatArea } from './region.js';
 import { listSites, loadSite } from './data/sites.js';
 import { fetchOSM, parseOSM } from './data/overpass.js';
@@ -41,6 +41,7 @@ import { PALETTES, EVIDENCE } from './scene/palettes.js';
 import { buildViewer } from './export/viewer.js';
 import { waterGeoJSON, waterManifest } from './export/water.js';
 import { pollutionCSV, pollutionManifest } from './export/pollution.js';
+import { recordsCSV, recordsGeoJSON, recordsManifest } from './export/records.js';
 import { computeSection, sectionSVG, svgToPNG } from './export/section.js';
 import { fontFaceCSS } from './fonts.js';
 import { captionLines, altText as draftAlt } from './scene/caption.js';
@@ -654,11 +655,12 @@ $('dl-viewer').onclick = async () => {
     const blob = await buildViewer({
       model, legend, colours, printColours: printColourMap(), caption, zExag: opts.zExag, slug: slug(),
       seed: siteSeed(), view: { look: scene.view.look, brushwork: scene.view.brushwork, relief: scene.view.relief, crowns: scene.view.crowns, mist: { ...scene.view.mist }, contours: scene.view.contours, ctx: state.ctxView, labels: scene.labelsOn,
-        water: waterView(), runoffOpacity: scene.runoffOpacity, spri: spriView(), naei: naeiView() },
+        water: waterView(), runoffOpacity: scene.runoffOpacity, spri: spriView(), naei: naeiView(), records: [...scene.recordsShown] },
       relief: reliefOf(model, opts),
       props: state.bundle?.props || null, subsurface: state.bundle?.subsurface || null,
       water: scotWater() ? { section: state.bundle.water, layers: state.layers.water?.sublayers || null } : null,
       pollution: scotPollution() ? { section: state.bundle.pollution, layers: state.layers.pollution?.sublayers || null, breaks: state.naeiBreaks } : null,
+      records: usRecords(state.bundle),
       context: state.bundle?.context ? { ...state.bundle.context, model_bbox: state.bundle.bbox } : null,
       datacentre: state.dcPlan || model.vectors?.boundary ? { plan: state.dcPlan, on: !!state.dcOn, boundaryOn: state.boundaryOn !== false,
         caption: state.dcPlan ? dcCaptionLine(state.massing, state.dcPlan, { zExag: opts.zExag, region: state.region }) : '',
@@ -694,15 +696,20 @@ $('dl-pollution-manifest').onclick = () => {
 };
 function showPollutionDownloads() {
   $('pollution-downloads').hidden = !scotPollution();
+  $('records-downloads').hidden = !state.records?.length;
   showDataDownloads();
 }
+// New York records (TRI, NEI, EIA-860, DEC): a CSV, a GeoJSON and a manifest, generated from the bundle.
+$('dl-records-csv').onclick = () => save(new Blob([recordsCSV(state.records)], { type: 'text/csv' }), `${slug()}-records.csv`);
+$('dl-records-geojson').onclick = () => save(new Blob([JSON.stringify(recordsGeoJSON(state.records, state.bundle, { name: state.name }))], { type: 'application/geo+json' }), `${slug()}-records.geojson`);
+$('dl-records-manifest').onclick = () => save(new Blob([JSON.stringify(recordsManifest(state.records, { name: state.name, bbox: state.bundle.bbox, shown: scene.recordsShown }), null, 2)], { type: 'application/json' }), `${slug()}-records-manifest.json`);
 function showWaterDownloads() {
   $('water-downloads').hidden = !(state.bundle?.water?.supply_catchments || state.bundle?.water?.surface_water);
   showDataDownloads();
 }
 // Step 4, Data: the JSON, GeoJSON and CSV files, shown when the site has any.
 function showDataDownloads() {
-  const any = ['water-downloads', 'pollution-downloads', 'geology-downloads'].some(id => !$(id).hidden);
+  const any = ['water-downloads', 'pollution-downloads', 'records-downloads', 'geology-downloads'].some(id => !$(id).hidden);
   $('data-h').hidden = $('data-downloads').hidden = $('data-hint').hidden = !any;
 }
 // Legends (step 3): geology and pollution; the panel shows when either has something.

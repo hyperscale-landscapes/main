@@ -11,6 +11,7 @@ import { setGeologyText } from 'hl/export/walls';
 import { supplyCaption } from 'hl/water-supply-math';
 import { surfaceCaption } from 'hl/surface-water-math';
 import { spriCaption } from 'hl/pollution-pins-math';
+import { recordLayers, recordsAttribution, recordsCaption } from 'hl/record-pins-math';
 import { emissionsCaption } from 'hl/emissions-drape-math';
 
 const D = JSON.parse(document.getElementById('terrain-data').textContent);
@@ -30,6 +31,7 @@ const vectors = json('vectors');
 const heights = D.layout.heights ? arr('heights') : null, waterFill = D.layout.waterFill ? arr('waterFill') : null, propsData = json('props'), subsurface = json('subsurface'), contextData = json('context');
 const waterPack = json('water'), waterData = waterPack?.section || null;
 const polPack = json('pollution'), polData = polPack?.section || null;
+const recPack = json('records'), recLayers = recordLayers(recPack);   // New York record pins
 
 // ---- scene
 const scene = createScene($('view'));
@@ -62,9 +64,11 @@ const exag = () => {
 const waterLine = () => [supplyCaption(waterData?.supply_catchments, scene.supplyOn), surfaceCaption(waterData?.surface_water, scene.runoffOn)].filter(Boolean).join(' ') || null;
 // The pollution layers' caption lines (SPRI and NAEI kept apart), as in the web app.
 const polLine = () => [spriCaption(polData?.spri, scene.spriSelection, !!scene.spriOn),
+  recLayers.length ? recordsCaption(recLayers, scene.recordsShown) : null,
   emissionsCaption(polData?.naei, scene.emissions?.code, !!scene.emisOn, { mode: scene.emissions?.mode, classes: (scene.emissions?.breaks.length ?? 4) + 1 })].filter(Boolean).join(' ') || null;
 const sources = () => [D.caption.sources, scene.supplyOn && waterData?.supply_catchments?.attribution, scene.runoffOn && waterData?.surface_water?.attribution,
-  scene.spriOn && polData?.spri?.attribution, scene.emisOn && polData?.naei?.attribution].filter(Boolean).join('; ');
+  scene.spriOn && polData?.spri?.attribution, scene.emisOn && polData?.naei?.attribution,
+  ...(recLayers.length ? recordsAttribution(recLayers, scene.recordsShown) : [])].filter(Boolean).join('; ');
 const caption = () => { const w = waterLine(), p = polLine(); return { ...D.caption, sources: sources(), ...(w ? { water: w } : {}), ...(p ? { pollution: p } : {}), disclosure: exag(), top: D.caption.top.replace(D.caption.disclosure, exag()) }; };
 const spriView = () => { const s = scene.spriSelection; if (!scene.spriOn) return null; return s ? { on: true, year: s.year === polData?.spri?.latest_year ? undefined : s.year, medium: s.medium, pollutant: s.pollutant, labels: scene.spriLabelsOn } : { on: true }; };
 const naeiView = () => (scene.emisOn && scene.emissions ? { on: true, pollutant: scene.emissions.code, mode: scene.emissions.mode, opacity: scene.emissions.opacity } : null);
@@ -104,6 +108,7 @@ if (heights && (propsData || subsurface || contextData || waterData || polData))
     runoffOpacity: D.view?.runoffOpacity ?? null, onWater: () => writeUrl(),
     pollution: polData, pollutionLayers: polPack?.layers || null, naeiBreaks: polPack?.breaks || null, onPollution: () => { writeUrl(); studio.renderLegend(); studio.update(); },
     ...pollutionStart(),
+    records: recLayers, bundle: recPack, recordsOn: D.view?.records || [], onRecords: () => { studio.renderLegend(); studio.update(); },
     onChange: () => { studio.renderLegend(); studio.update(); } });
   ctxView = contextViewValue();
   studio.refreshGeology();

@@ -1,18 +1,27 @@
 // Which of a site bundle's screen sections the app draws (US-NY brief,
 // Stage 4). Scotland's water and pollution sections are drawn; a New York
 // bundle's hydrography is baked but not yet drawn. Its TRI, NEI and EIA-860
-// facilities and DEC records are drawn in the tool as record pins
-// (scene/record-pins-math.js), but are left out of the downloads and the
-// offline viewer, so they are not listed here.
+// facilities and DEC records are drawn as record pins
+// (scene/record-pins-math.js) and packed as one `records` section.
 // The Python build applies the same rule (export/viewer.py screen_sections);
 // pipeline/tests/test_build_offline.py checks the two agree on every bundle.
 
 export const scotWater = b => (b?.water?.supply_catchments || b?.water?.surface_water ? b.water : null);
 export const scotPollution = b => (b?.pollution?.spri || b?.pollution?.naei ? b.pollution : null);
 
+// A New York bundle's records for the pins, the downloads and the offline
+// viewer: what record-pins-math.js reads (region, bbox, the US pollution
+// sections and the DEC regulatory section), or null.
+export function usRecords(b) {
+  if (b?.region !== 'US-NY') return null;
+  const p = b.pollution || {}, pol = Object.fromEntries(['tri', 'nei', 'eia860'].filter(k => p[k]).map(k => [k, p[k]]));
+  if (!Object.keys(pol).length && !b.regulatory) return null;
+  return { region: b.region, bbox: b.bbox, pollution: pol, ...(b.regulatory ? { regulatory: b.regulatory } : {}) };
+}
+
 // The sections packed for the offline viewer, in order.
 export function screenSections(b) {
   if (!b) return [];
   return [b.props && 'props', b.subsurface && 'subsurface', scotWater(b) && 'water', scotPollution(b) && 'pollution',
-    b.context && 'context'].filter(Boolean);
+    usRecords(b) && 'records', b.context && 'context'].filter(Boolean);
 }

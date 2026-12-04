@@ -133,12 +133,25 @@ def scot_pollution(bundle: dict) -> bool:
     return _on(p) and isinstance(p, dict) and (_on(p.get("spri")) or _on(p.get("naei")))
 
 
+def us_records(bundle: dict) -> dict | None:
+    """A New York bundle's records for the pins, as web/js/data/sections.js usRecords."""
+    if bundle.get("region") != "US-NY":
+        return None
+    p = bundle.get("pollution") or {}
+    pol = {k: p[k] for k in ("tri", "nei", "eia860") if _on(p.get(k))}
+    reg = bundle.get("regulatory")
+    if not pol and not _on(reg):
+        return None
+    return {"region": bundle["region"], "bbox": bundle.get("bbox"), "pollution": pol, **({"regulatory": reg} if _on(reg) else {})}
+
+
 def screen_sections(bundle: dict | None) -> list[str]:
     """The bundle sections packed for the viewer, as web/js/data/sections.js screenSections."""
     if not bundle:
         return []
     return [k for k, on in (("props", _on(bundle.get("props"))), ("subsurface", _on(bundle.get("subsurface"))),
                             ("water", scot_water(bundle)), ("pollution", scot_pollution(bundle)),
+                            ("records", us_records(bundle) is not None),
                             ("context", _on(bundle.get("context")))) if on]
 
 
@@ -205,14 +218,16 @@ def write_viewer(path, *, layer_meshes: dict, opts, preset: dict, features,
             add_json("props", bundle["props"])
         if "subsurface" in S:
             add_json("subsurface", bundle["subsurface"])
-        # Scottish water and pollution sections only (screen_sections): a New
-        # York bundle's are baked but not yet drawn, as in the web app.
+        # Scottish water and pollution sections (screen_sections); a New York
+        # bundle's records go in their own section, drawn as record pins.
         if "water" in S:
             add_json("water", {"section": bundle["water"], "layers": layers_meta["water"].get("sublayers")})
         if "pollution" in S:
             breaks = data_dir() / "naei_breaks.json"
             add_json("pollution", {"section": bundle["pollution"], "layers": layers_meta["pollution"].get("sublayers"),
                                    "breaks": json.loads(breaks.read_text()) if breaks.exists() else None})
+        if "records" in S:
+            add_json("records", us_records(bundle))
         if "context" in S:
             add_json("context", {**bundle["context"], "model_bbox": bb})
     geom = base64.b64encode(gzip.compress(b"".join(parts), 9)).decode()

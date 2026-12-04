@@ -201,6 +201,7 @@ def test_us_viewer_parity(offline_cache_us, tmp_path, monkeypatch):
     us = [b for b in bundles.values() if b.get("region") == "US-NY" and b.get("props")]
     assert us, "no baked New York bundle"
     assert "water" not in screen_sections(us[0]) and "pollution" not in screen_sections(us[0])
+    assert "records" in screen_sections(us[0])                     # the US records travel as one section
 
     # the viewer built for a New York area packs exactly those sections
     bb = {k: US_FIXTURE_BBOX[k] for k in ("min_lat", "max_lat", "min_lon", "max_lon")}
@@ -210,6 +211,6 @@ def test_us_viewer_parity(offline_cache_us, tmp_path, monkeypatch):
                            cache_dir=str(offline_cache_us), out_dir=str(tmp_path)))
     html = open(m["outputs"]["viewer"], encoding="utf-8").read()
     D = json.loads(re.search(r'<script id="terrain-data" type="application/json">(.*?)</script>', html, re.S).group(1))
-    packed = [k for k in ("props", "subsurface", "water", "pollution", "context") if k in D["layout"]]
+    packed = [k for k in ("props", "subsurface", "water", "pollution", "records", "context") if k in D["layout"]]
     assert packed == screen_sections(fake)
     assert re.search(r"Made [A-Z][a-z]+ \d{1,2}, \d{4} with", D["caption"]["footer"])
