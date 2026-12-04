@@ -78,7 +78,7 @@ body.home main h3 { font-size: clamp(1.25rem, 2vw, 1.6rem); font-weight: 700; le
 body.home footer.site { border-top: 1px solid var(--rule); padding-top: 2rem; }
 body.home footer.site p.made { color: var(--ink); margin-bottom: .75rem; }
 body.home footer.site p { max-width: 110ch; }
-body.home footer.site .logos > img { min-width: 0; }
+body.home footer.site .logos > img, body.home footer.site .logos > a.ai-label { min-width: 0; }
 
 /* Dark mode: the black-on-white logo becomes white-on-black instead of a bright box */
 @media (prefers-color-scheme: dark) {

@@ -176,9 +176,11 @@ footer.site { padding-top: 1.5rem; padding-bottom: 3rem; font-size: .85rem; colo
 footer.site p { margin: 0; max-width: none; }
 footer.site p.credits { margin: .75rem 0; max-width: none; }
 header.site .cc { display: block; flex: none; }
-header.site .cc img, footer.site .logos a img { display: block; width: 88px; height: 31px; }
+header.site .cc img, footer.site .logos a[rel="license"] img { display: block; width: 88px; height: 31px; }
 footer.site .logos { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; margin-bottom: 1rem; }
-footer.site .logos > img { width: 100%; max-width: 14rem; height: auto; }
+footer.site .logos > img, footer.site .logos > a.ai-label { display: block; width: 100%; max-width: 14rem; min-width: 0; }
+footer.site .logos > img, footer.site .logos a.ai-label img { height: auto; }
+footer.site .logos a.ai-label img { display: block; width: 100%; }   /* links to the label's GitHub page */
 
 @media (max-width: 860px) {
   .step { grid-template-columns: var(--col); }
