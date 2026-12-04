@@ -39,9 +39,7 @@ SWAPS = [
     ("<title>Hyperscale Landscapes: Scotland</title>", "<title>Hyperscale Landscapes: New York</title>"),
     ('<a class="skip" href="scotland/#main">', '<a class="skip" href="new-york/#main">'),
     ("<h1>Scotland</h1>", '<h1>New York <span class="status-badge">In development</span></h1>'),
-    ('<span class="nb">of Hyperscale AI Data Centres.</span></p>\n',
-     '<span class="nb">of Hyperscale AI Data Centres.</span></p>\n'
-     '  <p class="region-nav" id="region-pages">Other regions: <a href="scotland/">Scotland</a></p>\n'),
+    ('Other regions: <a href="new-york/">New York</a>', 'Other regions: <a href="scotland/">Scotland</a>'),
     ('content="Make and print landscape models of hyperscale AI data centres in Scotland.',
      'content="Make and print landscape models of hyperscale AI data centres in New York.'),
     ('<legend data-i18n="pick.sites"></legend>', "<legend>New York hyperscale data centre sites</legend>"),
