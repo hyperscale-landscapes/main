@@ -6,9 +6,27 @@
 <title>Hyperscale Landscapes</title>
 <meta name="description" content="Make and print maps and 3D models of the land around proposed AI data centres. Free, open source, and runs entirely in your browser.">
 <meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://hyperscale-landscapes.github.io/main/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hyperscale Landscapes">
+<meta property="og:title" content="Hyperscale Landscapes">
+<meta property="og:description" content="Make and print maps and 3D models of the land around proposed AI data centres. Free, open source, and runs entirely in your browser.">
+<meta property="og:url" content="https://hyperscale-landscapes.github.io/main/">
+<meta property="og:image" content="https://hyperscale-landscapes.github.io/main/img/home/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Oblique 3D view of a proposed data centre at Auchtertool (Cato), Fife, with its planning boundary in red.">
+<meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
 <script>
   // The Scotland tool lived here until Dec 2026: send old links (index.html?site=…) to it.
-  if (location.search) location.replace('scotland/' + location.search + location.hash);
+  // Only the tool's own view parameters count, so links that social media and
+  // newsletters tag (?fbclid=…, ?utm_source=…) still open this page.
+  (function () {
+    var p = new URLSearchParams(location.search);
+    var tool = ['site', 'style', 'az', 'el', 'ctx', 'labels', 'dc', 'water', 'spri', 'naei', 'dev'];
+    if (tool.some(function (k) { return p.has(k); })) location.replace('scotland/' + location.search + location.hash);
+  })();
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 26 L11 12 L17 20 L22 14 L30 26Z' fill='%238B7355'/%3E%3Crect x='18' y='19' width='8' height='7' fill='%23000000'/%3E%3C/svg%3E">
 <link rel="preload" as="image" type="image/webp"
@@ -22,7 +40,7 @@
 
 <header class="site">
   <h1 data-i18n="app.title">Hyperscale Landscapes</h1>
-  <p class="lede"><span class="nb">Make and Print Landscape Models</span> <span class="nb">of Hyperscale AI Data Centres.</span></p>
+  <p class="lede"><span class="nb">Make and print landscape models</span> <span class="nb">of hyperscale AI data centres.</span></p>
   <p class="lede-sub">Free, open source, and runs entirely in your browser.</p>
   <p class="badges">
     <a class="cc" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license"><img src="img/cc-by-nc-sa.svg" width="88" height="31" alt="Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence"></a>
@@ -60,7 +78,7 @@
           alt="A printable 3D model of the land round Auchtertool (Cato), Fife, with the proposed data centre and its boundary.">
       </picture>
       <div>
-        <h3>3D-Models</h3>
+        <h3>3D models</h3>
         <p>Create images for print, digital and social media. Generate an offline 3D viewer you can share as a single file. Download files (<abbr title="3D Manufacturing Format">3MF</abbr> and <abbr title="Stereolithography">STL</abbr>) for desktop 3D printers.</p>
       </div>
     </div>
