@@ -1,0 +1,56 @@
+name: Suggest a location
+description: Tell us about a proposed or existing data centre site you would like added to Hyperscale Landscapes.
+title: "Suggest a location: "
+labels: ["location suggestion"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting a site. Fill in what you know; only the site name and location are required.
+        Please don't include anyone's personal details (names, home addresses, phone numbers) unless they are already public in the planning record.
+  - type: input
+    id: site-name
+    attributes:
+      label: Site name
+      description: What the site or project is usually called.
+      placeholder: e.g. Cato, Auchtertool
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Location
+      description: Town or nearest settlement, council or county, and country. A postcode, grid reference or map link helps.
+      placeholder: e.g. Auchtertool, Fife, Scotland (KY2 5XN)
+    validations:
+      required: true
+  - type: input
+    id: planning-ref
+    attributes:
+      label: Planning reference
+      description: The planning application number, if there is one.
+      placeholder: e.g. 24/01234/FULL
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Stage
+      description: How far along is it, as far as you know?
+      options:
+        - Rumoured or announced
+        - Pre-application or scoping
+        - Planning application submitted
+        - Approved
+        - Under construction
+        - Operating
+        - Not sure
+  - type: textarea
+    id: links
+    attributes:
+      label: Links
+      description: The planning portal page, news stories, campaign pages or developer documents.
+      placeholder: One link per line
+  - type: textarea
+    id: context
+    attributes:
+      label: Anything else
+      description: Why this site matters, what you would like to show with a model, or local history of the land (industry, mining, power stations).
